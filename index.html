@@ -112,6 +112,9 @@ function shuffle(arr, rng) { for (var i = arr.length - 1; i > 0; i--) { var j = 
 /* --- 計算（正解の元） --- */
 function compoundMultiple(rPct, n) { return Math.pow(1 + rPct / 100, n); }
 function doublingYears(rPct) { return Math.log(2) / Math.log(1 + rPct / 100); }
+/* m倍になるまでの年数。上級の「お金が増える年数」は3倍を問う（v1.4.1）。p.m のない問題（入門・ふつう・前の版の途中の問題）は2倍 */
+function multipleYears(rPct, m) { return Math.log(m) / Math.log(1 + rPct / 100); }
+function multOf(p) { return p && p.m === 3 ? 3 : 2; }
 function realValue(P, iPct, n) { return P / Math.pow(1 + iPct / 100, n); }
 function feeGap(P, gPct, f1Pct, f2Pct, n) { return P * (Math.pow(1 + (gPct - f1Pct) / 100, n) - Math.pow(1 + (gPct - f2Pct) / 100, n)); }
 function savingFV(m, rPct, n) { var i = rPct / 100 / 12, N = 12 * n; return m * (Math.pow(1 + i, N) - 1) / i; }
@@ -177,21 +180,31 @@ var SKILLS = [
   { id: 'double', name: 'お金が2倍になるまでの年数', unit: 'yr',round: 'int',
     ranges: { r: [1, 12] },
     gen: function (rng) { return { r: halfStep(rng, 1, 12) }; },
-    answer: function (p) { return doublingYears(p.r); },
-    linear: function (p) { return 100 / p.r; },
+    /* 何倍になるまでか（p.m）で、正解（ln m÷ln(1＋年利)）・直線（単利で m倍＝(m−1)×100÷年利）・問題文・技能名・答え合わせ・図が決まる。
+       入門・ふつうは p.m を持たない（＝2倍。値も文言も v1.4 と同じ）。上級は p.m＝3（v1.4.1） */
+    answer: function (p) { return multipleYears(p.r, multOf(p)); },
+    linear: function (p) { return (multOf(p) - 1) * 100 / p.r; },
     valid: function () { return true; },
     toU: function (v) { return v; }, fromU: function (u) { return u; },
-    question: function (p) { return '年利' + p.r + '%で複利運用すると、お金が2倍になるのは何年後？'; },
+    nameFor: function (p) { return 'お金が' + multOf(p) + '倍になるまでの年数'; },
+    question: function (p) { return '年利' + p.r + '%で複利運用すると、お金が' + multOf(p) + '倍になるのは何年後？'; },
     note: '毎年の利息を元本に組み入れて計算します。',
     gloss: '複利＝増えた分にも、また利息がつく増え方。年利＝1年でつく利息の割合（5%なら100万円に5万円）。',
     lv: {
       intro: {ranges: { r: [2, 10] },
         gen: function (rng) { return { r: randInt(rng, 2, 10) }; } },
-      /* 上級は区切りを0.5年きざみにして、狭い範囲でも余裕を確保する */
-      hard: {round: 'half', ranges: { r: [1, 15] },
-        gen: function (rng) { return { r: halfStep(rng, 1, 15) }; } }
+      /* 上級の境目の置き方（0.1年きざみ）は難易度の設定（LEVELS.hard.round）で決まる。
+         上級は「3倍になる年数」を問う（v1.4.1）：2倍だと、72の法則の誤差（年1〜15%で最大約3.4%）が上級の余裕（5%）より小さく、
+         アプリ自身が教える法則で全問解けてしまうため。3倍は72の法則だけでは届かない（学ぶページと72の法則の言葉は土台としてそのまま） */
+      hard: {ranges: { r: [1, 15] },
+        gen: function (rng) { return { r: halfStep(rng, 1, 15), m: 3 }; } }
     },
-    why: function (q) { return '直感は単利の直線（100÷' + q.p.r + '＝' + fmtExact('yr', q.lin) + '）で数えがち。利息にも利息がつくので、実際は' + fmtExact('yr', q.ans) + '（72÷' + q.p.r + '≒' + trimNum(72 / q.p.r) + '年）で2倍です。'; }
+    /* 3倍の答え合わせは「72の法則では届かない」ことと、2倍の年数との位置関係（2倍の年数と、その2回分＝4倍の間）だけを示す。
+       114の法則（114÷年利）は誤差が年1〜15%で最大約3.3%と上級の余裕（5%）より小さく、ここで毎回示すと2倍のときと同じく
+       アプリの説明だけで全問解けるようになるので、示さない（v1.4.1 の判断） */
+    why: function (q) {
+      if (multOf(q.p) === 3) return '直感は単利の直線（200÷' + q.p.r + '＝' + fmtExact('yr', q.lin) + '）で数えがち。利息にも利息がつくので、実際は' + fmtExact('yr', q.ans) + 'で3倍です。72の法則（72÷' + q.p.r + '≒' + trimNum(72 / q.p.r) + '年）は2倍までの目安で、3倍にはそのままでは届きません。2倍の年数を2回重ねると4倍なので、3倍はその間です。';
+      return '直感は単利の直線（100÷' + q.p.r + '＝' + fmtExact('yr', q.lin) + '）で数えがち。利息にも利息がつくので、実際は' + fmtExact('yr', q.ans) + '（72÷' + q.p.r + '≒' + trimNum(72 / q.p.r) + '年）で2倍です。'; }
   },
   { id: 'inflation', name: 'インフレで目減りする実質価値', unit: 'man',round: 'sig2',
     ranges: { i: [1, 5], n: [5, 40] },
@@ -251,7 +264,9 @@ var SKILLS = [
     lv: {
       intro: {ranges: { m: [1, 3], r: [2, 5], n: [10, 20] },
         gen: function (rng) { return { m: pick(rng, [1, 2, 3]), r: pick(rng, [2, 3, 4, 5]), n: pick(rng, [10, 15, 20]) }; } },
-      hard: {ranges: { m: [1, 10], r: [1, 9], n: [3, 50] },
+      /* 上級（v1.4.1）は比べる形を中心にする（形を指定しないとき4問に3問）。境目比べは、画面の数字での差の下限（LEVELS.hard.screen）を
+         満たせる問題（利息の分が残高の半分近くある＝期間が長い・年利が高い問題）だけ出る（満たせない条件は placeCut が作り直させる） */
+      hard: {ranges: { m: [1, 10], r: [1, 9], n: [3, 50] }, cmpShare: 0.75,
         gen: function (rng) { return { m: pick(rng, [1, 2, 3, 4, 5, 7, 10]), r: halfStep(rng, 1, 9), n: randInt(rng, 3, 50) }; },
         valid: function (p, a) { var pr = p.m * 12 * p.n; return (a - pr) / pr >= 0.15 && a <= 20000; } }
     },
@@ -281,11 +296,19 @@ var SKILLS = [
           if (rng() < 0.5) return { kind: 'リボ払い', a: 15, B: pick(rng, [10, 20, 30, 50]), p: pick(rng, [10000, 20000]) };
           return { kind: 'ローン', a: pick(rng, [4, 6]), B: pick(rng, [100, 200]), p: pick(rng, [20000, 30000]) };
         } },
-      hard: {ranges: { a: [2, 18], B: [10, 500], p: [5000, 100000] },
+      /* 上級（v1.4.1）：
+         - 境目比べは出さない（noThr）。毎月の返済は利息の1.5倍以上・360か月以内（valid）なので、利息の分は総額の約4割までしかなく、
+           境目を内部の距離9%以内に置くと、画面の数字での差は最大でも約3.6%（下限4%に届かない）。比べる形だけで出す（自己テストで確認）。
+         - 比べる組は、年利も返済額も違う「年利が高く返済も多い」と「年利が低く返済も少ない」の組だけ（pairOk）。同じ年利で返済額だけ違う組は
+           「返済が少ない方が多く払う」という決まりだけで答えが分かるので上級では出さない（返済額のきざみを細かくすると、その組が多く入るため）。
+         - 年利（リボ12〜18%の1%きざみ・ローン2〜12%の0.5%きざみ）・毎月の返済額（リボ1,000円・ローン5,000円きざみ）・残高のきざみを細かくして、
+           同じ組の繰り返しを減らす（v1.4 は200問で17種）。比べる差の範囲（5〜12%）は LEVELS.hard.cmp のまま */
+      hard: {ranges: { a: [2, 18], B: [10, 500], p: [5000, 100000] }, noThr: true,
         gen: function (rng) {
-          if (rng() < 0.5) return { kind: 'リボ払い', a: pick(rng, [12, 15, 18]), B: pick(rng, [10, 20, 30, 50, 80, 100, 150]), p: pick(rng, [5000, 8000, 10000, 15000, 20000, 30000]) };
-          return { kind: 'ローン', a: halfStep(rng, 2, 12), B: pick(rng, [50, 100, 150, 200, 300, 500]), p: pick(rng, [20000, 30000, 40000, 50000, 70000, 100000]) };
-        } }
+          if (rng() < 0.5) return { kind: 'リボ払い', a: randInt(rng, 12, 18), B: pick(rng, [10, 15, 20, 25, 30, 40, 50, 60, 80, 100, 120, 150]), p: randInt(rng, 5, 30) * 1000 };
+          return { kind: 'ローン', a: halfStep(rng, 2, 12), B: pick(rng, [50, 80, 100, 150, 200, 250, 300, 400, 500]), p: randInt(rng, 4, 20) * 5000 };
+        },
+        pairOk: function (a, b) { return a.kind === b.kind && a.B === b.B && a.a !== b.a && (a.a - b.a) * (a.p - b.p) > 0; } }
     },
     /* 同じ残高で、年利と毎月の返済額が「高い・多い」と「低い・少ない」の組（または同じ年利で返済額だけ違う組）を比べる */
     pair: { share: ['kind', 'B'], ok: function (a, b) { return a.kind === b.kind && a.B === b.B && (a.a === b.a ? a.p !== b.p : (a.a - b.a) * (a.p - b.p) > 0); },
@@ -301,135 +324,197 @@ function glossText(S, p) { return typeof S.gloss === 'function' ? S.gloss(p) : S
 
 /* --- 言葉（6技能×5語＝30語） ---
    def＝平たい定義（中学生が分かる言葉で。言葉の問題ではこれがそのまま正解の説明になる）。
-   wrong＝間違いやすい説明（よくある取り違え）。note＝答え合わせの1行（取り違えの正体）。
+   wrong＝間違いやすい説明（よくある取り違え。入門・ふつうで出す）。note＝答え合わせの1行（取り違えの正体）。
+   hwrong＝上級で出す紛らわしい誤答（言葉の一部は合っている・似た言葉の定義と取り違える、の形。知識があっても迷う説明）。hnote＝その答え合わせの1行。
+     上級の誤答は、正しい説明をそのまま含まず（付け足しで見分けられない）、長さも近くし、長い方が正解という傾向も作らない（自己テストで確認）。
    並び順＝教える順。定義には、その言葉自身や、まだ教えていない用語（同じ技能で先に出る言葉と、物価・手数料を除く）を使わない（自己テストで確認）。 */
-function G(skill, id, word, yomi, def, wrong, note) { return { skill: skill, id: id, word: word, yomi: yomi, def: def, wrong: wrong, note: note }; }
+function G(skill, id, word, yomi, def, wrong, note, hwrong, hnote) { return { skill: skill, id: id, word: word, yomi: yomi, def: def, wrong: wrong, note: note, hwrong: hwrong, hnote: hnote }; }
 var GLOSSARY = [
   G('compound', 'fukuri', '複利', 'ふくり',
     '増えた分にも、次からまた利息がつく増え方。年がたつほど増え方が速くなる',
     '最初に入れたお金にだけ利息がつき、毎年同じ額ずつ増える増え方',
-    '毎年同じ額ずつ増えるのは「単利」。複利は増えた分もまた増えるので、後になるほど伸びが大きくなります。'),
+    '毎年同じ額ずつ増えるのは「単利」。複利は増えた分もまた増えるので、後になるほど伸びが大きくなります。',
+    '年がたつほど、つく利息の割合そのものが上がっていき、増え方が速くなる増え方',
+    '複利でも、利息の割合（年利）は毎年同じです。増えた分にもまた利息がつくので、増える「額」が年々大きくなります。'),
   G('compound', 'tanri', '単利', 'たんり',
     '最初に入れたお金にだけ利息がつき、毎年同じ額ずつ増える増え方',
     '増えた分にも、次からまた利息がつき、年ごとに増え方が速くなる増え方',
-    '増えた分にもまた利息がつくのは「複利」。単利は、増える額が毎年同じです。'),
+    '増えた分にもまた利息がつくのは「複利」。単利は、増える額が毎年同じです。',
+    '利息を年に1回つけ、その利息も翌年からもとのお金に加えていく増え方',
+    '利息をもとのお金に加えていくのは、年に1回でも「複利」です。単利では、利息はいつも最初に入れたお金にだけつきます。'),
   G('compound', 'ganpon', '元本', 'がんぽん',
     'お金を増やすために、自分で入れたもとのお金。増えた分は含まない',
     '自分で入れたもとのお金に、それまでに増えた分を足した今の合計',
-    '増えた分を足した今の合計は「残高」。元本は、自分が入れた額だけを指します。'),
+    '増えた分を足した今の合計は「残高」。元本は、自分が入れた額だけを指します。',
+    '入れたお金のうち、減らないと約束された分。増えた分は含まない',
+    '「元本保証」という言葉から、減らないお金と思われがちです。元本は入れた額そのもので、投資では元本より減ることもあります。'),
   G('compound', 'nenri', '年利', 'ねんり',
     '1年でつく利息が、もとのお金の何%かを表す割合。年5%なら100万円に1年で5万円',
     '預けている期間の全部を合わせて、もとのお金の何%の利息がつくかを表す割合',
-    '年利は「1年あたり」の割合です。何年も預けるなら、毎年その割合で利息がつきます。'),
+    '年利は「1年あたり」の割合です。何年も預けるなら、毎年その割合で利息がつきます。',
+    '1年でつく利息から税金などを引いた後、手元に残る分が何%かを表す割合',
+    '年利は、ふつう税金などを引く前の割合で表します。手元に残る分は、そこから税金などが引かれるので、年利より小さくなります。'),
   G('compound', 'unyoeki', '運用益', 'うんようえき',
     'お金を預けたり投資したりして、増えた分の額',
     'お金を預けたり投資したりするときに、最初に入れる額',
-    '最初に入れる額は「元本」。運用益は、そこから増えた分です。'),
+    '最初に入れる額は「元本」。運用益は、そこから増えた分です。',
+    '預けたり投資したりして増えた分が、入れた額の何%かの割合',
+    '増えた分を割合（%）で表したものは「利回り」や「収益率」です。運用益は、増えた分の「額」（円）です。'),
 
   G('double', 'rule72', '72の法則', 'ななじゅうにのほうそく',
     '72を「1年で増える割合（%の数字）」で割ると、お金が2倍になるまでのおよその年数が分かるという目安',
     '72か月（6年）お金を置いておくと、増える割合に関係なく2倍になるという目安',
-    '例えば年6%なら72÷6＝12で、約12年で2倍。増えた分もまた増える（複利の）ときの目安です。'),
+    '例えば年6%なら72÷6＝12で、約12年で2倍。増えた分もまた増える（複利の）ときの目安です。',
+    '最初のお金にだけ利息がつくとき、72を「1年で増える割合」で割ると、2倍になる年数が分かる目安',
+    '72の法則は、増えた分もまた増える（複利の）ときの目安です。最初のお金にだけ利息がつくなら、2倍まで「100÷割合」年かかります。'),
   G('double', 'baika', '倍加', 'ばいか',
     '量が2倍に増えること。ここでは、お金が2倍になること',
     '増える速さが、それまでの2倍の速さになること',
-    '倍加は「量」が2倍になることです。増える速さが2倍になるという意味ではありません。'),
+    '倍加は「量」が2倍になることです。増える速さが2倍になるという意味ではありません。',
+    '増えた分だけで、もとの量の2倍になること。100万円なら300万円に',
+    '倍加は、全体がもとの2倍になること（100万円→200万円）です。増えた分がもとの2倍なら、全体は3倍になります。'),
   G('double', 'rimawari', '利回り', 'りまわり',
     '入れたお金に対して、1年あたりどれだけ増えるかを表す割合',
     '入れたお金が1年で増えた額を、円で表したもの',
-    '利回りは「割合（%）」です。同じ利回りでも、入れたお金が多いほど増える額は大きくなります。'),
+    '利回りは「割合（%）」です。同じ利回りでも、入れたお金が多いほど増える額は大きくなります。',
+    '持っていた期間の全部で、入れたお金がどれだけ増えたかの割合',
+    '利回りは、ふつう「1年あたり」に直した割合です。10年で50%増えたなら、1年あたりでは約4%（複利で計算）です。'),
   G('double', 'jisshitsuRimawari', '実質利回り', 'じっしつりまわり',
     '増える割合から、物価が上がる割合を差し引いた割合。物価を考えに入れた本当の増え方',
     '物価が1年でどれだけ上がるかを表す割合そのもの。お金の増え方とは関係ない',
-    '物価が上がる割合は「インフレ率」。実質利回りは、見かけの増える割合からそれを差し引いたものです（不動産などでは、費用を引いた後の利回りをこう呼ぶこともあります）。'),
+    '物価が上がる割合は「インフレ率」。実質利回りは、見かけの増える割合からそれを差し引いたものです（不動産などでは、費用を引いた後の利回りをこう呼ぶこともあります）。',
+    '増える割合に、物価が上がる割合を足した割合。物価を考えに入れた本当の増え方',
+    '物価が上がると、同じお金で買える量は減ります。だから物価の上がる割合は、足すのではなく差し引きます（年3%増えて物価が年2%上がるなら、実質は約1%）。'),
   G('double', 'meimoku', '名目', 'めいもく',
     '物価の変化を差し引く前の、見かけのままの数字。金額や増える割合について使う',
     '物価の変化を差し引いた後の、本当の値打ちを表す数字',
-    '物価の変化を差し引いた後の数字は「実質」。名目は、見かけのままの数字です。'),
+    '物価の変化を差し引いた後の数字は「実質」。名目は、見かけのままの数字です。',
+    '物価の変化を差し引く前の、見かけのままの数字。物価が上がるほど、この数字は小さくなる',
+    '物価が上がって小さくなるのは「実質」の値打ちです。名目の数字（書かれた金額）は、物価が上がってもそのままです。'),
 
   G('inflation', 'inflation', 'インフレ', '',
     'ものの値段が全体として上がり続けること。同じお金で買える量が減っていく',
     'ものの値段が全体として下がり続けること。同じお金で買える量が増えていく',
-    '値段が下がり続けるのは「デフレ」。インフレ（インフレーション）では、お金の値打ちが下がっていきます。'),
+    '値段が下がり続けるのは「デフレ」。インフレ（インフレーション）では、お金の値打ちが下がっていきます。',
+    '一部のものの値段だけが、短い間に大きく上がること。そのものを買える量が減る',
+    'インフレは、一部の品物ではなく、ものの値段が「全体として」「上がり続ける」ことです。一部の品物が一時的に値上がりするだけでは、インフレとは呼びません。'),
   G('inflation', 'deflation', 'デフレ', '',
     'ものの値段が全体として下がり続けること。同じお金で買える量が増えていく',
     'ものの値段が全体として上がり続けること。同じお金で買える量が減っていく',
-    '値段が上がり続けるのは「インフレ」。デフレ（デフレーション）は、その反対です。'),
+    '値段が上がり続けるのは「インフレ」。デフレ（デフレーション）は、その反対です。',
+    'ものの値段の上がり方が、前より小さくなること。同じお金で買える量が増えていく',
+    '上がり方が小さくなっても、値段はまだ上がっています（これは「ディスインフレ」と呼ばれます）。デフレは、値段そのものが全体として下がり続けることです。'),
   G('inflation', 'bukka', '物価', 'ぶっか',
     'いろいろなものやサービスの値段を、まとめて見たもの',
     '1つの商品について、お店が決めた値段のこと',
-    '1つの商品の値段ではなく、たくさんのものの値段をまとめた全体の様子です。'),
+    '1つの商品の値段ではなく、たくさんのものの値段をまとめた全体の様子です。',
+    'いろいろな品物の値段を、まとめて見たもの。サービスは除く',
+    '物価には、品物だけでなく、家賃・電車賃・通信料などのサービスの値段も含まれます。'),
   G('inflation', 'kobairyoku', '購買力', 'こうばいりょく',
     'そのお金で、どれだけの量のものが買えるかという力',
     '持っているお金の額を、円で表したものそのもの',
-    '同じ100万円でも、値段が上がれば買える量が減ります。額が同じでも、購買力は下がります。'),
+    '同じ100万円でも、値段が上がれば買える量が減ります。額が同じでも、購買力は下がります。',
+    'お金の額だけで決まり、物価には左右されない、ものを買う力',
+    '購買力は、お金の額だけでなく物価でも変わります。物価が上がると、同じお金で買える量が減り、購買力は下がります。'),
   G('inflation', 'jisshitsuKachi', '実質価値', 'じっしつかち',
     '物価の変化を考えに入れて、そのお金で実際に買える量で見た値打ち',
     'お札や通帳に書かれている金額そのもので、物価が変わっても変わらない値打ち',
-    '書かれている金額は「名目」の額。物価が上がると、同じ額でも実質価値は下がります。'),
+    '書かれている金額は「名目」の額。物価が上がると、同じ額でも実質価値は下がります。',
+    '先のお金を、利息の分だけ割り引いて、今のお金に直した額',
+    '利息の分で割り引いて今のお金に直すのは「現在価値」です。実質価値は、物価の上がった分で割り引いて、実際に買える量で見た値打ちです。'),
 
   G('fee', 'toshin', '投資信託', 'とうししんたく',
     '多くの人から集めたお金を、専門家がまとめて株などに投資する商品。増えることも減ることもある',
     '銀行に預けると、決まった利息がつき、もとのお金が減らない預金の一種',
-    '投資信託は預金ではありません。値動きがあるので、もとのお金より減ることもあります。'),
+    '投資信託は預金ではありません。値動きがあるので、もとのお金より減ることもあります。',
+    '多くの人のお金を専門家がまとめて投資する商品。銀行で買えば預金と同じく1,000万円まで守られる',
+    '銀行の窓口で買っても、投資信託は預金ではないので、預金を守る仕組み（預金保険）の対象外です。値動きで、もとのお金より減ることもあります。'),
   G('fee', 'shintakuHoshu', '信託報酬', 'しんたくほうしゅう',
     '投資信託を持っている間、預けている額に対して、毎年の割合で差し引かれ続ける費用',
     '投資信託を買うときに1回だけ払う手数料で、持っている間はかからない',
-    '買うときに払うのは「購入時手数料」。信託報酬は、持っている間ずっとかかり続けます。'),
+    '買うときに払うのは「購入時手数料」。信託報酬は、持っている間ずっとかかり続けます。',
+    '投資信託で増えた分にだけ、その割合でかかる費用。増えなかった年はかからない',
+    '信託報酬は、増えたかどうかに関係なく、持っている額（残高）全体に毎年かかり続けます。減った年にもかかります。'),
   G('fee', 'kijunKagaku', '基準価額', 'きじゅんかがく',
     '投資信託の、その日の値段。中身の株などの値動きに合わせて、取引のある日ごとに計算し直される',
     '投資信託を最初に売り出したときの値段で、その後はずっと変わらない',
-    '基準価額は、中身の値動きに合わせて変わり続けます。'),
+    '基準価額は、中身の値動きに合わせて変わり続けます。',
+    '投資信託の、その時々の値段。株のように取引の時間中ずっと、売り買いのたびに変わる',
+    '基準価額は、1日に1回、その日の中身の値段をもとに計算されます。株のように取引の時間中に刻々と変わるものではありません。'),
   G('fee', 'unyoCost', '運用コスト', 'うんようこすと',
     '投資信託などで、お金を運用してもらう間にかかる費用の合計。信託報酬はその一つ',
     'お金を運用してもらうために、最初に入れるお金そのもの',
-    '最初に入れるお金は「元本」。同じ中身なら、運用コストが低いほど手元に残る額は大きくなります。'),
+    '最初に入れるお金は「元本」。同じ中身なら、運用コストが低いほど手元に残る額は大きくなります。',
+    '投資信託の信託報酬の別の呼び方で、意味は同じ。ほかの費用は含まない',
+    '運用コストには、信託報酬のほかに、中身の株などを売り買いする手数料などもかかります。信託報酬は、その一部です。'),
   G('fee', 'index', 'インデックス', '',
     '株などの市場の動きを、まとめて1つの数で表したもの（日経平均株価など）。指数ともいう',
     '専門家が値上がりしそうな株を選び、平均より大きく増やすことをめざす運用のしかた',
-    '平均より大きく増やすことをめざすのは「アクティブ運用」。インデックスと同じ動きをめざす投資信託は「インデックス型」と呼ばれます。'),
+    '平均より大きく増やすことをめざすのは「アクティブ運用」。インデックスと同じ動きをめざす投資信託は「インデックス型」と呼ばれます。',
+    '株などの市場がこれから上がるか下がるかを、専門家が予想して1つの数にしたもの',
+    'インデックスは予想ではなく、実際の市場の値段の動きをまとめた数です（日経平均株価・TOPIXなど）。'),
 
   G('saving', 'tsumitate', '積立', 'つみたて',
     '毎月など決まった時期に、決まった額を少しずつ入れていくこと',
     '最初にまとめて大きな額を、一度に入れること',
-    '一度にまとめて入れるのは「一括」。積立は、少しずつ入れ続けるやり方です。'),
+    '一度にまとめて入れるのは「一括」。積立は、少しずつ入れ続けるやり方です。',
+    '決まった時期に決まった額を入れていく、銀行の預金だけを指す言葉',
+    '積立は、預金だけでなく、投資信託などを毎月買っていくときにも使う言葉です。決まった額を少しずつ入れ続けるやり方を指します。'),
   G('saving', 'ganponGokei', '元本合計', 'がんぽんごうけい',
     'これまでに自分で入れたお金を、全部足した額。増えた分は入らない',
     '自分で入れたお金と増えた分を合わせた、今の残高',
-    '毎月2万円を10年なら、元本合計は240万円。増えた分はこれとは別に数えます。'),
+    '毎月2万円を10年なら、元本合計は240万円。増えた分はこれとは別に数えます。',
+    '入れたお金のうち、値下がりで減らずに今も残っている分の額',
+    '元本合計は、入れたお金を全部足した額で、その後増えても減っても変わりません。毎月2万円を10年なら240万円です。'),
   G('saving', 'fukuriKoka', '複利効果', 'ふくりこうか',
     '増えた分がさらに増えることで、長く続けるほど増え方が大きくなっていくこと',
     '何年続けても、毎年同じ額ずつ増えていくこと',
-    '毎年同じ額ずつ増えるのは単利の増え方。複利効果は、期間が長いほど大きく効いてきます。'),
+    '毎年同じ額ずつ増えるのは単利の増え方。複利効果は、期間が長いほど大きく効いてきます。',
+    '毎月同じ額ずつ買うことで、値動きがあっても買う値段の平均が下がること',
+    'それは「ドルコスト平均法」で言われる効果です。複利効果は、増えた分がさらに増えることで、長く続けるほど大きく効いてきます。'),
   G('saving', 'dollarCost', 'ドルコスト平均法', 'どるこすとへいきんほう',
     '値段が上がり下がりするものを、決まった時期に同じ金額ずつ買い続けるやり方。安いときは多く、高いときは少なく買うことになる',
     '値段が上がり下がりするものを、決まった時期に同じ数（量）ずつ買い続けるやり方',
-    '同じ「数」ではなく同じ「金額」ずつ買うやり方です。名前に「ドル」とありますが、ドルで買うという意味ではありません。'),
+    '同じ「数」ではなく同じ「金額」ずつ買うやり方です。名前に「ドル」とありますが、ドルで買うという意味ではありません。',
+    '値段が上がり下がりするものを、値段が下がったときだけを選んで、同じ金額ずつ買い足していくやり方。高いときは買わない',
+    'ドルコスト平均法は、値段を見て時期を選ぶのではなく、決まった時期に同じ金額ずつ買います。その結果、安いときに多く買うことになります。'),
   G('saving', 'shoraiKachi', '将来価値', 'しょうらいかち',
     '今のお金や積み立てたお金が、決まった割合で増え続けたとして、先の時点でいくらになるかの額',
     '先の時点で受け取るお金が、今のお金に直すといくらになるかの額',
-    '先のお金を今のお金に直した額は「現在価値」。将来価値は、その反対の向きの計算です。'),
+    '先のお金を今のお金に直した額は「現在価値」。将来価値は、その反対の向きの計算です。',
+    '今のお金や積み立てたお金が先の時点でいくらになるかを、物価の上がる分を差し引いて、今の値打ちで表した額',
+    '将来価値は、物価を差し引かない、先の時点の「額」そのものです。物価を考えに入れて今の値打ちで見るのは、実質の値打ちです。'),
 
   G('repay', 'ribo', 'リボ払い', 'りぼばらい',
     '使った額にかかわらず、毎月ほぼ決まった額ずつ返していく払い方。まだ返していない額に利息がかかる',
     '使った額を、利息なしで決まった回数に分けて返していく払い方',
-    '回数を決めて分けて返すのは「分割払い」。リボ払いは毎月の額が決まっていて、残っている額に利息がかかり続けます。'),
+    '回数を決めて分けて返すのは「分割払い」。リボ払いは毎月の額が決まっていて、残っている額に利息がかかり続けます。',
+    '使った額にかかわらず、毎月ほぼ決まった額ずつ返していく払い方。利息は最初に使った額にかかり続ける',
+    'リボ払いの利息は、まだ返していない額（残高）にかかります。毎月の返済額が小さいと残高がなかなか減らず、利息がかかり続けます。'),
   G('repay', 'kinri', '金利', 'きんり',
     'お金を借りたり預けたりするときの、利息の割合。ふつう1年あたりの割合で表す',
     'お金を借りるときに1回だけ払う、決まった額（円）の料金',
-    '金利は「割合」です。借りている額が多いほど、期間が長いほど、払う利息は大きくなります。'),
+    '金利は「割合」です。借りている額が多いほど、期間が長いほど、払う利息は大きくなります。',
+    'お金を借りたり預けたりするときの、利息の割合。ふつう1か月あたりの割合で表す',
+    '金利は、ふつう「年○%」と1年あたりで表します。リボ払いの年15%なら、1か月では15%÷12＝1.25%です。'),
   G('repay', 'tesuryo', '手数料', 'てすうりょう',
     '何かをしてもらうときに払う料金。リボ払いでは、借りている額にかかる利息のことを、この名前で呼ぶことが多い',
     '何かをしてもらうときに1回だけ払う決まった料金。借りている額や期間には関係しない',
-    'リボ払いの「手数料」は、実際には年15%などの割合でかかる利息です。残っている額が多いほど、長いほど大きくなります。'),
+    'リボ払いの「手数料」は、実際には年15%などの割合でかかる利息です。残っている額が多いほど、長いほど大きくなります。',
+    '何かをしてもらうときに払う料金。リボ払いでは、利息とは別に、返すたびに決まった額で払う料金を指す',
+    'リボ払いの「手数料」は、実際には利息のことで、年15%などの割合で残高にかかります。利息とは別の決まった料金ではありません。'),
   G('repay', 'gankin', '元金', 'がんきん',
     '借りたもとのお金。利息の分は含まない',
     '毎月返すお金のうち、利息の支払いにあてられる部分',
-    '毎月の返済は、まずその月の利息にあてられ、残りが元金を減らします。'),
+    '毎月の返済は、まずその月の利息にあてられ、残りが元金を減らします。',
+    '借りたお金に利息を足した、返す額の全部',
+    '利息を足した、返す額の全部は「総支払額」です。元金は、借りたもとのお金だけを指します。'),
   G('repay', 'soShiharai', '総支払額', 'そうしはらいがく',
     '返し終わるまでに払うお金の合計。借りたもとのお金に、利息を足した額',
     '借りたもとのお金の額そのもの。利息の分は入らない',
-    '総支払額＝借りた額＋利息。返済が長引くほど、利息の分が大きくなります。')
+    '総支払額＝借りた額＋利息。返済が長引くほど、利息の分が大きくなります。',
+    '返し終わるまでに払う利息だけの合計。借りたもとのお金は入らない',
+    '利息だけの合計は「利息の総額」です。総支払額は、借りた額と利息を合わせた、払うお金の全部です。')
 ];
 function wordById(id) { for (var i = 0; i < GLOSSARY.length; i++) if (GLOSSARY[i].id === id) return GLOSSARY[i]; return null; }
 function wordsOfSkill(sid) { return GLOSSARY.filter(function (w) { return w.skill === sid; }); }
@@ -438,7 +523,20 @@ function wordsOfSkill(sid) { return GLOSSARY.filter(function (w) { return w.skil
    技能ごとに lv.intro / lv.hard で数値の範囲（ranges・gen）を変える。ふつう＝技能の既定値。
    margin＝正解値と境目（または比べる2つ）の最小の余裕（比の対数）。どの難易度でも MARGIN_U（5%）以上。
    thr＝境目を置く距離の幅、cmp＝「どっちが多い」の2つの差の幅（どちらも [最小, 最大]、最小＝margin）。入門は遠め、上級は近め。
-   words＝1日の5問のうち言葉の問題の目安の数、wordGap＝覚えた言葉の再出題の間隔の倍率（上級は広げる）。 */
+   words＝1日の5問のうち言葉の問題の目安の数、wordGap＝覚えた言葉の再出題の間隔の倍率（上級は広げる）。
+   上級だけの設定（v1.4。入門・ふつうは v1.3.1 のまま）：
+     round:'disp'＝境目を表示の細かさ（0.01倍・0.1年・0.1万円／100万円以上は1万円）で置く。量を有効数字2桁で丸めると、狭い幅に収まらないため。
+     strict＝丸めた後の境目も thr の上限（9%）以内に必ず収める（入門・ふつうは下限だけを守る）。
+     tries＝「どっちが多い」を作り直す回数の上限。差の小さい組は出にくいので多めにする（足りなければ境目比べで出し、問題数は減らさない）。
+   距離はどれも toU の量（増えた分・減った分・利息の分。積立の比べる形は残高）の比で測る。5%の下限（MARGIN_U）はどの難易度でも変えない
+   （これより近いと、計算の決め方（複利を年ごと／月ごとにする等）の違いで正解が入れ替わりうるため）。
+   v1.4.1（公開前レビュー A・B）で上級に足した設定（入門・ふつうは変えない）：
+     screen＝画面の数字での差（|境目÷正解−1|。ユーザーが見る総額・倍・年数どうしの差）の下限（4%）。toU の量で5〜9%でも、総額のうち
+       増えた分・利息の分が小さい技能（リボ・ローン・積立・インフレ・低い倍率の複利）では画面の差が1〜3%になり、計算か当て推量になるため
+       （「計算は要りません」と衝突）。上級の境目比べは「toU の量で5〜9%」と「画面で4%以上」を両方満たす境目だけを置く。
+     技能ごとの上級の設定（S.lv.hard）：cmpShare＝形を指定しないときに「どっちが多い」にする割合（既定は半々。積立は4問に3問）、
+       noThr＝上級では境目比べを出さない（リボ・ローン：両方を満たす境目がない）、pairOk＝上級だけの比べる組の規則（リボ・ローン）。
+     上級の「お金が増える年数」は3倍になる年数を問う（技能 double の lv.hard）。 */
 var LEVEL_IDS = ['intro', 'normal', 'hard'];
 var DEFAULT_LEVEL = 'intro';
 var LEVELS = {
@@ -446,16 +544,17 @@ var LEVELS = {
     desc: '数が小さく切りのいい問題です。言葉の問題が多めで、比べる境目は答えから遠めに置きます。問題に言葉の説明がつきます。はじめての方向け。' },
   normal: { name: 'ふつう', margin: Math.log(1.10), thr: [Math.log(1.10), Math.log(1.30)], cmp: [Math.log(1.10), Math.log(1.8)], words: 2, wordGap: 1,
     desc: '標準の問題です。言葉の問題と直感の問題がほどよく混ざります。' },
-  hard: { name: '上級', margin: MARGIN_U, thr: [MARGIN_U, Math.log(1.18)], cmp: [MARGIN_U, Math.log(1.45)], words: 1, wordGap: 2,
-    desc: '年数・金額の幅が広く、境目が答えの近くに置かれます。言葉の問題は少なめで、覚えた言葉は間をあけて出ます。知識のある方向け。' }
+  hard: { name: '上級', margin: MARGIN_U, thr: [MARGIN_U, Math.log(1.09)], cmp: [MARGIN_U, Math.log(1.12)], words: 1, wordGap: 2, round: 'disp', strict: true, tries: 20000, screen: 0.04,
+    desc: '年数・金額の幅が広く、境目は答えのすぐ近くに置かれ、比べる2つの差もわずかです。お金が増える年数は「3倍になるまで」を問います。言葉の問題は少なめで、間違いの説明が正しい説明とよく似ています。覚えた言葉は間をあけて出ます。知識のある方向け。' }
 };
 function levelOk(lv) { return LEVEL_IDS.indexOf(lv) >= 0; }
 function levelName(lv) { return LEVELS[levelOk(lv) ? lv : 'normal'].name; }
 function levelSpec(S, lv) {
   if (!levelOk(lv)) lv = 'normal';
   var o = (lv !== 'normal' && S.lv && S.lv[lv]) || {}, V = LEVELS[lv];
-  return { level: lv, ranges: o.ranges || S.ranges, gen: o.gen || S.gen, valid: o.valid || S.valid, round: o.round || S.round,
-    margin: V.margin, thr: V.thr, cmp: V.cmp, words: V.words, wordGap: V.wordGap };
+  return { level: lv, ranges: o.ranges || S.ranges, gen: o.gen || S.gen, valid: o.valid || S.valid, round: o.round || V.round || S.round,
+    margin: V.margin, thr: V.thr, cmp: V.cmp, words: V.words, wordGap: V.wordGap, strict: !!V.strict, tries: V.tries || 300,
+    screen: V.screen || 0, cmpShare: o.cmpShare !== undefined ? o.cmpShare : 0.5, noThr: !!o.noThr, pairOk: o.pairOk || (S.pair ? S.pair.ok : null) };
 }
 
 /* --- 二択の直感問題 ---
@@ -479,20 +578,37 @@ function thrOk(S, p, ans, cut, margin) {
   if (Math.abs(ans - cut) < 2 * dispUnit(S.unit, ans)) return false;
   return true;
 }
+/* 正解値と境目の距離（toU の量の比の対数） */
+function thrDist(S, p, ans, cut) { return Math.abs(Math.log(S.toU(ans, p) / S.toU(cut, p))); }
+/* 画面の数字での差：境目が正解値から何割離れているか（ユーザーが見る総額・倍・年数どうしの差。v1.4.1） */
+function screenGap(cut, ans) { return Math.abs(cut / ans - 1); }
+/* 直感問題に出す技能名（上級の「お金が増える年数」は3倍） */
+function qSkillName(S, q) { return S.nameFor && q && q.p ? S.nameFor(q.p) : S.name; }
 function placeCut(S, p, ans, lin, side, rng, L) {
   var uA = S.toU(ans, p);
   if (!(uA > 0)) return null;
   var sgn = S.toU(ans * 1.1, p) > uA ? 1 : -1;     /* toU が値とともに増えるか（インフレは減る） */
   var dir = (side === 0 ? -1 : 1) * sgn;           /* side 0＝正解値が境目より多い → 境目は値の小さい側 */
   var dLo = L.thr[0], dHi = L.thr[1], uL = S.toU(lin, p);
+  /* 上級（v1.4.1）：画面の数字での差を L.screen 以上にする。toU の量は値と同じ幅で動く（増えた分・減った分・利息の分）ので、
+     |境目−正解| ＝ |uc−uA| ＝ uA×|e^(±d)−1| が L.screen×正解 以上になる距離 d から置く。toU の上限（thr[1]）までに届かない問題
+     （総額のうち増えた分・利息の分が小さい問題）は null を返して作り直させる。最後に丸めた境目でも確かめる（下のループ） */
+  if (L.screen) {
+    var k = L.screen * ans / uA;
+    if (dir < 0 && k >= 1) return null;
+    dLo = Math.max(dLo, dir > 0 ? Math.log(1 + k) : -Math.log(1 - k));
+    if (dLo > dHi) return null;
+  }
   if (uL > 0 && isFinite(uL)) {
     var g = Math.log(uL / uA);
     if (g * dir > 0 && Math.abs(g) > dLo * 1.15) dHi = Math.min(dHi, Math.abs(g) * 0.97);
   }
   for (var t = 0; t < 40; t++) {
-    var d = dLo + (dHi - dLo) * rng();
-    var cut = cleanNum(S.fromU(roundU(L.round, uA * Math.exp(dir * d)), p));
-    if (thrOk(S, p, ans, cut, L.margin) && thrSide(ans, cut) === side) return cut;
+    var d = dLo + (dHi - dLo) * rng(), uc = uA * Math.exp(dir * d);
+    /* 上級（round 'disp'）は境目そのものを表示の細かさで丸める。入門・ふつうは toU の量を丸める（v1.3.1 のまま） */
+    var cut = L.round === 'disp' ? cleanNum(roundDisp(S.unit, S.fromU(uc, p))) : cleanNum(S.fromU(roundU(L.round, uc), p));
+    if (thrOk(S, p, ans, cut, L.margin) && thrSide(ans, cut) === side && (!L.strict || thrDist(S, p, ans, cut) <= L.thr[1] + 1e-12) &&
+      (!L.screen || screenGap(cut, ans) >= L.screen)) return cut;
   }
   return null;
 }
@@ -526,9 +642,9 @@ function pairGen(S, L, rng) {
   return [a, b];
 }
 function makeCmp(S, L, rng, side) {
-  for (var attempt = 0; attempt < 300; attempt++) {
+  for (var attempt = 0; attempt < L.tries; attempt++) {
     var pr = pairGen(S, L, rng);
-    if (!pr || !S.pair.ok(pr[0], pr[1])) continue;
+    if (!pr || !L.pairOk(pr[0], pr[1])) continue;   /* 組の規則：ふつうは S.pair.ok。上級のリボ・ローンは年利も返済額も違う組だけ（v1.4.1） */
     var a = S.answer(pr[0]), b = S.answer(pr[1]);
     if (!isFinite(a) || !isFinite(b) || !L.valid(pr[0], a) || !L.valid(pr[1], b)) continue;
     if (!cmpOk(S, pr[0], a, pr[1], b, L.cmp[0], L.cmp[1])) continue;
@@ -539,20 +655,30 @@ function makeCmp(S, L, rng, side) {
   }
   return null;
 }
-/* level を省くと「ふつう」。kind（'thr'・'cmp'）を省くと、比べる形のある技能は半々で選ぶ。 */
+/* level を省くと「ふつう」。kind（'thr'・'cmp'）を省くと、比べる形のある技能は難易度の cmpShare の割合（既定は半々）で選ぶ。
+   上級で境目比べを出さない技能（noThr：リボ・ローン）は、境目比べを頼まれても比べる形で出す（v1.4.1）。 */
 function makeQuestion(skillId, rng, level, kind) {
   var S = skillById(skillId), L = levelSpec(S, level || 'normal');
-  if (kind !== 'thr' && kind !== 'cmp') kind = (S.pair && rng() < 0.5) ? 'cmp' : 'thr';
+  if (kind !== 'thr' && kind !== 'cmp') kind = (S.pair && rng() < L.cmpShare) ? 'cmp' : 'thr';
   if (kind === 'cmp' && !S.pair) kind = 'thr';
+  if (kind === 'thr' && L.noThr && S.pair) kind = 'cmp';
   var side = rng() < 0.5 ? 0 : 1;
   var q = kind === 'cmp' ? makeCmp(S, L, rng, side) : makeThr(S, L, rng, side);
+  /* 上級で差の小さい2つがどうしても作れなかったときは、問題数を減らさず上級の境目比べで出す（自己テストでは起きないことを確認） */
+  if (!q && kind === 'cmp' && L.strict && !L.noThr) q = makeThr(S, L, rng, side);
+  /* 上級で画面の差の下限を満たす境目がどうしても置けなかったときは、問題数を減らさず上級の比べる形で出す（v1.4.1） */
+  if (!q && kind === 'thr' && L.strict && S.pair) q = makeCmp(S, L, rng, side);
   if (!q) throw new Error('問題を作れませんでした: ' + skillId + '・' + kind);
   return q;
 }
+/* 言葉の問題の誤答：上級は紛らわしい誤答（hwrong）、入門・ふつうはこれまでの誤答（wrong） */
+function wordWrong(w, level) { return level === 'hard' && w.hwrong ? w.hwrong : w.wrong; }
+/* 答え合わせの1行：画面に出した誤答に合わせる（上級の誤答なら hnote。前の版で作った上級の途中の問題は、ふつうの誤答なので note） */
+function wordNoteFor(q) { var w = wordById(q.word); return w.hwrong && q.labels.indexOf(w.hwrong) >= 0 ? w.hnote : w.note; }
 /* 言葉の問題：正しい説明（定義そのもの）と間違いやすい説明の二択。正解の位置は半々。 */
 function makeWordQuestion(wordId, rng, level) {
-  var w = wordById(wordId), correct = rng() < 0.5 ? 0 : 1;
-  return { kind: 'word', skill: w.skill, word: w.id, level: levelOk(level) ? level : 'normal', correct: correct, labels: correct === 0 ? [w.def, w.wrong] : [w.wrong, w.def] };
+  var w = wordById(wordId), correct = rng() < 0.5 ? 0 : 1, lv = levelOk(level) ? level : 'normal', wr = wordWrong(w, lv);
+  return { kind: 'word', skill: w.skill, word: w.id, level: lv, correct: correct, labels: correct === 0 ? [w.def, wr] : [wr, w.def] };
 }
 /* 「どっちが多い」の答え合わせの1行 */
 function cmpWhy(q) {
@@ -782,7 +908,8 @@ function startPractice(st, today, rng) {
 }
 /* 練習中の難易度の変更：難易度の設定は1つ（st.level。ホームと練習で共通）。
    今日の練習の「まだ答えていない問題」のうち難易度が設定と違うものを、同じ並び（言葉／直感・技能・問題の形・言葉）のまま
-   設定の難易度で作り直す。答えた問題（答え合わせ中の問題を含む）はそのまま。本編（st.inProgress）は作り直さない。作り直した数を返す。 */
+   設定の難易度で作り直す。答えた問題（答え合わせ中の問題を含む）はそのまま。本編（st.inProgress）は作り直さない。作り直した数を返す。
+   ただし上級で境目比べを出さない技能（リボ・ローン、v1.4.1）の境目比べは、上級に変えると「どっちが多い」になる（技能と並びは同じ）。 */
 function retunePractice(st, today, rng) {
   var pr = st.practice;
   if (!pr || pr.date !== today) return 0;
@@ -1006,7 +1133,7 @@ function learnWords(id) { return wordsOfSkill(id); }
 function indepAnswer(skill, p) {
   var i, v, t;
   if (skill === 'compound') { v = 1; for (i = 0; i < p.n; i++) v *= (1 + p.r / 100); return v; }
-  if (skill === 'double') { var lo = 0, hi = 200; for (i = 0; i < 200; i++) { t = (lo + hi) / 2; if (Math.exp(t * Math.log1p(p.r / 100)) < 2) lo = t; else hi = t; } return (lo + hi) / 2; }
+  if (skill === 'double') { var target = p.m || 2, lo = 0, hi = 200; for (i = 0; i < 200; i++) { t = (lo + hi) / 2; if (Math.exp(t * Math.log1p(p.r / 100)) < target) lo = t; else hi = t; } return (lo + hi) / 2; }
   if (skill === 'inflation') { v = 100; for (i = 0; i < p.n; i++) v /= (1 + p.i / 100); return v; }
   if (skill === 'fee') { var a = p.P, b = p.P; for (i = 0; i < p.n; i++) { a *= 1 + (p.g - p.f1) / 100; b *= 1 + (p.g - p.f2) / 100; } return a - b; }
   if (skill === 'saving') { v = 0; var mi = p.r / 100 / 12; for (i = 0; i < p.n * 12; i++) v = v * (1 + mi) + p.m; return v; }
@@ -1039,7 +1166,7 @@ function runTests() {
   function inRanges(p, Rg) { for (var key in Rg) { var v = p[key]; if (!(v >= Rg[key][0] && v <= Rg[key][1])) return false; } return true; }
   /* 境目比べの問題の検査（独立計算で正解が一意に決まること・余裕・文言・表示・範囲・偏り） */
   function checkThr(S, L, qs) {
-    var b = { shape: 0, fin: 0, val: 0, one: 0, margin: 0, label: 0, disp: 0, range: 0 }, side = [0, 0], trap = 0, ex = '', w = thrWords(S.unit);
+    var b = { shape: 0, fin: 0, val: 0, one: 0, margin: 0, label: 0, disp: 0, range: 0, screen: 0 }, side = [0, 0], trap = 0, ex = '', w = thrWords(S.unit);
     qs.forEach(function (q) {
       var ind = indepAnswer(S.id, q.p);
       if (q.kind !== 'thr' || q.level !== L.level || q.skill !== S.id || q.labels.length !== 2 || (q.correct !== 0 && q.correct !== 1)) b.shape++;
@@ -1048,6 +1175,10 @@ function runTests() {
       /* 正解が一意：独立計算の値も境目の正解の側にあり、境目と等しくない */
       if (!(ind !== q.cut && thrSide(ind, q.cut) === q.correct && thrSide(q.ans, q.cut) === q.correct)) b.one++;
       if (!thrOk(S, q.p, ind, q.cut, L.margin) || !thrOk(S, q.p, ind, q.cut, MARGIN_U)) b.margin++;
+      /* 上級（strict）は境目を答えのすぐ近くに置く：距離は thr の上限（9%）以内（v1.4 で追加） */
+      else if (L.strict && thrDist(S, q.p, q.ans, q.cut) > L.thr[1] + 1e-9) b.margin++;
+      /* 上級は画面の数字での差（|境目÷正解−1|）も下限以上（v1.4.1） */
+      if (L.screen && screenGap(q.cut, q.ans) < L.screen - 1e-12) b.screen++;
       /* 画面の文言が境目の数値そのものを表していること */
       if (!near(parseCut(S.unit, q.cutLabel), q.cut, 1e-9) || q.labels[0] !== q.cutLabel + 'より' + w[0] || q.labels[1] !== q.cutLabel + 'より' + w[1]) b.label++;
       /* 画面に出す正解値（丸めたもの）も正解の側にあること */
@@ -1072,14 +1203,14 @@ function runTests() {
       var da = roundDisp(S.unit, q.ans), db = roundDisp(S.unit, q.ans2);
       if (da === db || (da > db ? 0 : 1) !== q.correct) b.disp++;
       if (!inRanges(q.p, L.ranges) || !inRanges(q.p2, L.ranges)) b.range++;
-      if (!S.pair.ok(q.p, q.p2) || !L.valid(q.p, q.ans) || !L.valid(q.p2, q.ans2) || (S.pair.share || []).some(function (k) { return q.p[k] !== q.p2[k]; })) b.rule++;
+      if (!S.pair.ok(q.p, q.p2) || !L.pairOk(q.p, q.p2) || !L.valid(q.p, q.ans) || !L.valid(q.p2, q.ans2) || (S.pair.share || []).some(function (k) { return q.p[k] !== q.p2[k]; })) b.rule++;
       side[q.correct]++;
     });
     return { b: b, side: side, ex: ex };
   }
-  /* 問題の正解番号が、計算（直感）・定義（言葉）どおりであること */
+  /* 問題の正解番号が、計算（直感）・定義（言葉）どおりであること。言葉の誤答は難易度どおり（上級＝hwrong、入門・ふつう＝wrong） */
   function qCorrectOk(q) {
-    if (q.kind === 'word') { var w = wordById(q.word); return !!w && q.labels[q.correct] === w.def && q.labels[1 - q.correct] === w.wrong; }
+    if (q.kind === 'word') { var w = wordById(q.word); return !!w && q.labels[q.correct] === w.def && q.labels[1 - q.correct] === wordWrong(w, q.level); }
     if (q.kind === 'thr') return thrSide(q.ans, q.cut) === q.correct;
     if (q.kind === 'cmp') return (q.ans > q.ans2 ? 0 : 1) === q.correct;
     return false;
@@ -1264,18 +1395,25 @@ function runTests() {
   SKILLS.forEach(function (S, si) {
     GEN[S.id] = {}; GENC[S.id] = {};
     LEVEL_IDS.forEach(function (lv, li) {
-      var L = levelSpec(S, lv), tag = '[' + S.name + '・' + LEVELS[lv].name + '] ', pm = Math.round((Math.exp(L.margin) - 1) * 100);
+      var L = levelSpec(S, lv), tag = '[' + S.name + '・' + LEVELS[lv].name + '] ', pm = Math.round((Math.exp(L.margin) - 1) * 100), pmx = Math.round((Math.exp(L.thr[1]) - 1) * 100);
       var rngL = mulberry32(5000 + si * 100 + li), qsL = [], errL = null;
       try { for (var i = 0; i < NL; i++) qsL.push(makeQuestion(S.id, rngL, lv, 'thr')); } catch (e) { errL = e.message; }
       GEN[S.id][lv] = qsL;
-      T(tag + '境目比べ ' + NL + '問を生成できる', !errL && qsL.length === NL, errL || '');
-      var r = checkThr(S, L, qsL), bd = r.b;
-      T(tag + '境目比べ：正解値が独立計算と一致し、正解が一意に決まる', bd.shape === 0 && bd.val === 0 && bd.fin === 0 && bd.one === 0, bd.shape + '/' + bd.val + '/' + bd.fin + '/' + bd.one + '件 ' + r.ex);
-      T(tag + '境目比べ：正解値と境目の間に' + pm + '%以上の余裕', bd.margin === 0, bd.margin + '件');
-      T(tag + '境目比べ：選択肢の文言＝境目の数値', bd.label === 0, bd.label + '件');
-      T(tag + '境目比べ：表示する正解値も正解の側', bd.disp === 0, bd.disp + '件');
-      T(tag + '境目比べ：数値はこの難易度の範囲内で、問題に難易度が記録される', bd.range === 0 && bd.shape === 0, bd.range + '件');
-      T(tag + '境目比べ：正解の側が偏らない（各40〜60%）', sideOk(r.side), pctStr(r.side));
+      if (L.noThr) {
+        /* 上級のリボ・ローン（v1.4.1）：境目比べを出さない。頼まれても、この難易度の規則どおりの「どっちが多い」で出る（問題数は減らない） */
+        var ntBad = qsL.filter(function (q) { return q.kind !== 'cmp' || !qLevelOk(q, lv); }).length;
+        T(tag + '境目比べを出さない技能：境目比べを' + NL + '問頼むと、どれもこの難易度の規則どおりの「どっちが多い」で出る', !errL && qsL.length === NL && ntBad === 0, errL || (ntBad + '件'));
+      } else {
+        T(tag + '境目比べ ' + NL + '問を生成できる', !errL && qsL.length === NL, errL || '');
+        var r = checkThr(S, L, qsL), bd = r.b;
+        T(tag + '境目比べ：正解値が独立計算と一致し、正解が一意に決まる', bd.shape === 0 && bd.val === 0 && bd.fin === 0 && bd.one === 0, bd.shape + '/' + bd.val + '/' + bd.fin + '/' + bd.one + '件 ' + r.ex);
+        T(tag + '境目比べ：正解値と境目の間に' + pm + '%以上' + (L.strict ? '・' + pmx + '%以内' : '') + 'の余裕', bd.margin === 0, bd.margin + '件');
+        T(tag + '境目比べ：選択肢の文言＝境目の数値', bd.label === 0, bd.label + '件');
+        T(tag + '境目比べ：表示する正解値も正解の側', bd.disp === 0, bd.disp + '件');
+        T(tag + '境目比べ：数値はこの難易度の範囲内で、問題に難易度が記録される', bd.range === 0 && bd.shape === 0, bd.range + '件');
+        T(tag + '境目比べ：正解の側が偏らない（各40〜60%）', sideOk(r.side), pctStr(r.side));
+        if (L.screen) T(tag + '境目比べ：画面の数字での差（|境目÷正解−1|）がどの問題も' + Math.round(L.screen * 100) + '%以上（v1.4.1）', bd.screen === 0, bd.screen + '件');
+      }
       if (!S.pair) return;
       var rngM = mulberry32(6000 + si * 100 + li), qcL = [], errC = null;
       try { for (var j = 0; j < NL; j++) qcL.push(makeQuestion(S.id, rngM, lv, 'cmp')); } catch (e) { errC = e.message; }
@@ -1308,8 +1446,10 @@ function runTests() {
     var nOk = !Ln.ranges.n || nMax(gi) <= nMax(gn);
     T(tag + '実際に出た問題：入門はふつうの範囲内（年数の最大はふつう以下）、上級はふつうの範囲の外の数値も出る', introIn && hardOut && nOk, (Ln.ranges.n ? '年数の最大 入門' + nMax(gi) + '・ふつう' + nMax(gn) + '・上級' + nMax(gh) : ''));
     function meanD(qs) { var s = 0; qs.forEach(function (q) { s += Math.abs(Math.log(S.toU(q.ans, q.p) / S.toU(q.cut, q.p))); }); return qs.length ? s / qs.length : NaN; }
-    var di = meanD(gi), dn = meanD(gn), dh = meanD(gh);
-    T(tag + '実際の境目と正解値の距離（比）の平均：入門＞ふつう＞上級（入門は遠め・上級は近め）', di > dn && dn > dh, [di, dn, dh].map(function (x) { return '×' + Math.exp(x).toFixed(3); }).join(' / '));
+    /* 上級で境目比べを出さない技能（v1.4.1：リボ・ローン）は、上級の距離の代わりに「上級はすべてどっちが多い」を確かめる */
+    var hThr = !Lh.noThr, di = meanD(gi), dn = meanD(gn), dh = hThr ? meanD(gh) : NaN;
+    T(tag + '実際の境目と正解値の距離（比）の平均：入門＞ふつう＞上級（入門は遠め・上級は近め）' + (hThr ? '' : '。上級は境目比べを出さず、すべてどっちが多い'),
+      di > dn && (hThr ? dn > dh : gh.length === NL && gh.every(function (q) { return q.kind === 'cmp'; })), (hThr ? [di, dn, dh] : [di, dn]).map(function (x) { return '×' + Math.exp(x).toFixed(3); }).join(' / '));
     if (S.pair) {
       var ci = GENC[S.id].intro, cn = GENC[S.id].normal, ch = GENC[S.id].hard;
       var meanG = function (qs) { var s = 0; qs.forEach(function (q) { s += cmpGap(S, q.p, q.ans, q.p2, q.ans2); }); return qs.length ? s / qs.length : NaN; };
@@ -1318,6 +1458,174 @@ function runTests() {
     }
   });
   T('入門の問題には、どの技能にも言葉の言い換えがつく', SKILLS.every(function (S) { return GEN[S.id].intro.length > 0 && GEN[S.id].intro.every(function (q) { var g = glossText(S, q.p); return typeof g === 'string' && g.length >= 10 && g.indexOf('＝') > 0; }); }));
+  /* 11b. 上級（v1.4「上級が簡単すぎた」への修正）：境目は答えのすぐ近く・比べる2つはわずかな差。
+     変更前（v1.3.1）の上級の設定で作り直した問題と、ふつうの問題を、同じ測り方（toU の量の比の対数の平均。表示は ×倍）で比べる。 */
+  T('入門・ふつうの設定値は v1.3.1 のまま（変えたのは上級だけ）',
+    LEVELS.intro.margin === Math.log(1.20) && LEVELS.intro.thr[0] === Math.log(1.20) && LEVELS.intro.thr[1] === Math.log(1.45) && LEVELS.intro.cmp[0] === Math.log(1.20) && LEVELS.intro.cmp[1] === Math.log(3.0) && LEVELS.intro.words === 3 && LEVELS.intro.wordGap === 1 &&
+    LEVELS.normal.margin === Math.log(1.10) && LEVELS.normal.thr[0] === Math.log(1.10) && LEVELS.normal.thr[1] === Math.log(1.30) && LEVELS.normal.cmp[0] === Math.log(1.10) && LEVELS.normal.cmp[1] === Math.log(1.8) && LEVELS.normal.words === 2 && LEVELS.normal.wordGap === 1 &&
+    ['intro', 'normal'].every(function (lv) { return !LEVELS[lv].round && !LEVELS[lv].strict && !LEVELS[lv].tries && SKILLS.every(function (S) { var L = levelSpec(S, lv); return L.tries === 300 && L.strict === false && L.round === S.round; }); }));
+  /* v1.3.1 の上級の置き方（v1.4.1 で足した画面の差の下限・形の割合・境目比べを出さない技能・上級だけの組の規則は、v1.3.1 にはないので外す） */
+  function v131Hard(S) { var L = levelSpec(S, 'hard'), o = {}; for (var k in L) o[k] = L[k]; o.thr = [MARGIN_U, Math.log(1.18)]; o.cmp = [MARGIN_U, Math.log(1.45)]; o.round = S.id === 'double' ? 'half' : S.round; o.strict = false; o.tries = 300;
+    o.screen = 0; o.cmpShare = 0.5; o.noThr = false; o.pairOk = S.pair ? S.pair.ok : null; return o; }
+  function thrDistQ(S, q) { return thrDist(S, q.p, q.ans, q.cut); }
+  function cmpGapQ(S, q) { return cmpGap(S, q.p, q.ans, q.p2, q.ans2); }
+  function meanOf(a) { var s = 0; a.forEach(function (x) { s += x; }); return a.length ? s / a.length : NaN; }
+  function xs(v) { return '×' + Math.exp(v).toFixed(3); }
+  function pctL(v) { return Math.round((Math.exp(v) - 1) * 100); }
+  var NO = 300, poolT = { normal: [], old: [], hard: [] }, poolC = { normal: [], old: [], hard: [] };
+  SKILLS.forEach(function (S, si) {
+    var tag = '[' + S.name + '・上級] ', Lh = levelSpec(S, 'hard'), Lo = v131Hard(S), rngO = mulberry32(7100 + si), oT = [];
+    /* 上級で境目比べを出さない技能（v1.4.1：リボ・ローン）は、境目比べの比較と全技能の平均（ふつう・変更前・上級とも）から外す（同じ技能どうしで比べるため） */
+    if (!Lh.noThr) {
+      for (var i = 0; i < NO; i++) { var qo = makeThr(S, Lo, rngO, i % 2); if (qo) oT.push(thrDistQ(S, qo)); }
+      var nT = GEN[S.id].normal.map(function (q) { return thrDistQ(S, q); }), hT = GEN[S.id].hard.map(function (q) { return thrDistQ(S, q); });
+      poolT.normal = poolT.normal.concat(nT); poolT.old = poolT.old.concat(oT); poolT.hard = poolT.hard.concat(hT);
+      var hTmin = Math.min.apply(null, hT), hTmax = Math.max.apply(null, hT);
+      T(tag + '境目比べ：どの問題も境目は正解値から' + pctL(Lh.thr[0]) + '〜' + pctL(Lh.thr[1]) + '%の近さで、距離の平均は変更前（v1.3.1 の上級）より小さい',
+        hT.length === NL && oT.length > 0 && hTmin >= Lh.thr[0] - 1e-9 && hTmax <= Lh.thr[1] + 1e-9 && meanOf(hT) < meanOf(oT),
+        'ふつう ' + xs(meanOf(nT)) + '・変更前の上級 ' + xs(meanOf(oT)) + '・上級 ' + xs(meanOf(hT)) + '（最小 ' + xs(hTmin) + '・最大 ' + xs(hTmax) + '）');
+    }
+    if (!S.pair) return;
+    var rngOC = mulberry32(7200 + si), oC = [];
+    for (var j = 0; j < NO; j++) { var qoc = makeCmp(S, Lo, rngOC, j % 2); if (qoc) oC.push(cmpGapQ(S, qoc)); }
+    var nC = GENC[S.id].normal.map(function (q) { return cmpGapQ(S, q); }), hC = GENC[S.id].hard.map(function (q) { return cmpGapQ(S, q); });
+    poolC.normal = poolC.normal.concat(nC); poolC.old = poolC.old.concat(oC); poolC.hard = poolC.hard.concat(hC);
+    var hCmin = Math.min.apply(null, hC), hCmax = Math.max.apply(null, hC);
+    T(tag + 'どっちが多い：どの問題も2つの差は' + pctL(Lh.cmp[0]) + '〜' + pctL(Lh.cmp[1]) + '%で、差の平均は変更前（v1.3.1 の上級）より小さい',
+      hC.length === NL && oC.length > 0 && hCmin >= Lh.cmp[0] - 1e-9 && hCmax <= Lh.cmp[1] + 1e-9 && meanOf(hC) < meanOf(oC),
+      'ふつう ' + xs(meanOf(nC)) + '・変更前の上級 ' + xs(meanOf(oC)) + '・上級 ' + xs(meanOf(hC)) + '（最小 ' + xs(hCmin) + '・最大 ' + xs(hCmax) + '）');
+  });
+  T('上級の境目比べ：境目と正解値の距離の平均（全技能）が、ふつうより明確に小さい（比の対数で ふつうの6割以下）・変更前の上級より小さい',
+    meanOf(poolT.hard) <= 0.6 * meanOf(poolT.normal) && meanOf(poolT.hard) < meanOf(poolT.old),
+    'ふつう ' + xs(meanOf(poolT.normal)) + '・変更前の上級 ' + xs(meanOf(poolT.old)) + '・上級 ' + xs(meanOf(poolT.hard)));
+  T('上級のどっちが多い：2つの差の平均（全技能）が、ふつうより明確に小さい（比の対数で ふつうの6割以下）・変更前の上級より小さい',
+    meanOf(poolC.hard) <= 0.6 * meanOf(poolC.normal) && meanOf(poolC.hard) < meanOf(poolC.old),
+    'ふつう ' + xs(meanOf(poolC.normal)) + '・変更前の上級 ' + xs(meanOf(poolC.old)) + '・上級 ' + xs(meanOf(poolC.hard)));
+  /* 答え合わせの1行（cmpWhy）が「直線の見積もりではほぼ同じ／大小が逆に見える」と説明する問題＝直感とずれる理由が答え合わせで分かる問題 */
+  function linMisled(q) { return Math.abs(Math.log(q.lin / q.lin2)) < 0.03 || (q.lin > q.lin2) !== (q.ans > q.ans2); }
+  var amb = { normal: [0, 0], hard: [0, 0] }, ambR = function (a) { return a[1] ? a[0] / a[1] : 0; };
+  SKILLS.forEach(function (S) { if (S.pair) ['normal', 'hard'].forEach(function (lv) { GENC[S.id][lv].forEach(function (q) { amb[lv][1]++; if (linMisled(q)) amb[lv][0]++; }); }); });
+  T('上級のどっちが多い：直線の見積もりでは「ほぼ同じ」か「大小が逆」に見える問題（答え合わせで直感とずれる理由を説明する問題）の割合が、ふつうより多い',
+    amb.hard[1] > 0 && ambR(amb.hard) > ambR(amb.normal), 'ふつう ' + (ambR(amb.normal) * 100).toFixed(1) + '%・上級 ' + (ambR(amb.hard) * 100).toFixed(1) + '%');
+  /* 上級の生成が全技能で成立する（生成に失敗して問題数が減らない） */
+  SKILLS.forEach(function (S, si) {
+    var Lh = levelSpec(S, 'hard'), rngG = mulberry32(7300 + si), qm = [], qc2 = [], errM = null, kinds = { thr: 0, cmp: 0 }, bad = 0;
+    try { for (var i = 0; i < 300; i++) qm.push(makeQuestion(S.id, rngG, 'hard')); if (S.pair) for (var j = 0; j < 300; j++) qc2.push(makeQuestion(S.id, rngG, 'hard', 'cmp')); } catch (e) { errM = e.message; }
+    qm.concat(qc2).forEach(function (q) { if (q.kind in kinds) kinds[q.kind]++; if (!qLevelOk(q, 'hard')) bad++; });
+    /* 上級で境目比べを出さない技能（v1.4.1：リボ・ローン）は、形を指定しない300問もすべてどっちが多い。ほかの比べる形のある技能は両方の形が出る */
+    var kindOk = S.pair ? (qc2.length === 300 && qc2.every(function (q) { return q.kind === 'cmp'; }) && (Lh.noThr ? qm.every(function (q) { return q.kind === 'cmp'; }) : qm.some(function (q) { return q.kind === 'thr'; })) && qm.some(function (q) { return q.kind === 'cmp'; })) : kinds.cmp === 0;
+    T('[' + S.name + '・上級] 生成が成立する：形を指定しない300問' + (S.pair ? '・どっちが多い300問' : '') + 'がすべて作れ、どれも上級の規則どおり' + (S.pair ? '（どっちが多いが境目比べに落ちない）' : '') + (Lh.noThr ? '（境目比べを出さない技能なので、形を指定しなくてもすべてどっちが多い）' : ''),
+      !errM && qm.length === 300 && bad === 0 && kindOk, errM || ('境目比べ ' + kinds.thr + '・どっちが多い ' + kinds.cmp + '・規則外 ' + bad));
+    /* 積立・リボ・ローンは上級では比べる形が中心（v1.4.1）。積立の境目比べは画面の差の下限を満たす問題だけ（規則どおりかは上の qLevelOk で確認） */
+    if (S.pair && (Lh.noThr || Lh.cmpShare > 0.5)) {
+      var cmpN = qm.filter(function (q) { return q.kind === 'cmp'; }).length;
+      T('[' + S.name + '・上級] 比べる形が中心：形を指定しない300問のうち「どっちが多い」が65%以上' + (Lh.noThr ? '（境目比べを出さないので全部）' : '・境目比べも出る'),
+        !errM && cmpN >= 195 && (Lh.noThr ? cmpN === 300 : cmpN < 300), 'どっちが多い ' + cmpN + ' / 300');
+    }
+  });
+  var hsBad = '', hsN = 0, rngHS = mulberry32(7400);
+  for (var t8 = 0; t8 < 120; t8++) {
+    var sH = t8 % 2 ? randomState(rngHS) : blankState(), ipH = null; sH.level = 'hard';
+    try { ipH = startSession(sH, '2026-12-20', rngHS); } catch (e) { if (!hsBad) hsBad = e.message; continue; }
+    if (!ipH || ipH.qs.length !== DAILY_QUESTIONS || ipH.level !== 'hard' || !ipH.qs.every(function (q) { return qLevelOk(q, 'hard'); })) { if (!hsBad) hsBad = (t8 + 1) + '回目'; }
+    else hsN++;
+  }
+  T('上級の本編の5問（120回・初めての状態といろいろな習得状況）は、どれも5問そろい、言葉・直感とも上級の規則どおり', hsBad === '' && hsN === 120, hsBad);
+  var keepCmp = LEVELS.hard.cmp, fb = null, fbErr = null;
+  LEVELS.hard.cmp = [MARGIN_U, MARGIN_U];   /* 比べる2つが作れない設定にして、問題数が減らないことを確かめる（すぐ元に戻す） */
+  try { fb = makeQuestion('compound', mulberry32(11), 'hard', 'cmp'); } catch (e) { fbErr = e.message; } finally { LEVELS.hard.cmp = keepCmp; }
+  T('上級で差の小さい2つがどうしても作れないときも、問題を減らさず上級の境目比べで出す', !fbErr && !!fb && fb.kind === 'thr' && fb.level === 'hard' && qLevelOk(fb, 'hard'), fbErr || (fb ? fb.kind : 'なし'));
+
+  /* 11c. v1.4.1（公開前レビューの A・B への修正）
+     A：上級の境目比べに「画面の数字での差」（|境目÷正解−1|。ユーザーが見る総額・倍・年数どうしの差）の下限を足した。
+        積立・リボ・ローンは上級では比べる形を中心にし、リボ・ローンの比べる組の種類を広げた。
+     B：上級の「お金が増える年数」は3倍になる年数を問う（2倍では、72の法則の誤差が上級の余裕より小さく、法則で全問解けたため）。 */
+  function medianOf(a) { var s = a.slice().sort(function (x, y) { return x - y; }), n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : NaN; }
+  function pct1(v) { return (v * 100).toFixed(1) + '%'; }
+  function shareBelow(a, x) { return a.length ? a.filter(function (v) { return v < x; }).length / a.length : NaN; }
+  T('上級の設定（v1.4.1）：画面の数字での差の下限は4%。入門・ふつうには下限がない', LEVELS.hard.screen === 0.04 && !LEVELS.intro.screen && !LEVELS.normal.screen);
+  T('入門・ふつうには v1.4.1 の変更が及ばない（画面の差の下限なし・形は半々・境目比べを止める技能なし・比べる組の規則はこれまでどおり）',
+    ['intro', 'normal'].every(function (lv) { return SKILLS.every(function (S) { var L = levelSpec(S, lv); return L.screen === 0 && L.cmpShare === 0.5 && L.noThr === false && L.pairOk === (S.pair ? S.pair.ok : null); }); }));
+  /* A-1：上級の境目比べの画面の差の分布（技能ごと）。参考に、下限なし（v1.4 の上級の置き方）で置いた場合の分布も出す */
+  SKILLS.forEach(function (S, si) {
+    var Lh = levelSpec(S, 'hard'), tag = '[' + S.name + '・上級] ';
+    if (Lh.noThr) return;
+    var sc = GEN[S.id].hard.map(function (q) { return screenGap(q.cut, q.ans); }), med = medianOf(sc), lo3 = shareBelow(sc, 0.03), mn = Math.min.apply(null, sc);
+    var L0 = {}; for (var k in Lh) L0[k] = Lh[k]; L0.screen = 0;
+    var rng0 = mulberry32(7500 + si), s0 = [];
+    for (var i = 0; i < 300; i++) { var q0x = makeThr(S, L0, rng0, i % 2); if (q0x) s0.push(screenGap(q0x.cut, q0x.ans)); }
+    T(tag + '境目比べの画面の数字での差（|境目÷正解−1|）：中央値4%以上・3%未満は1割以下・最小も下限（4%）以上',
+      sc.length === NL && med >= 0.04 && lo3 <= 0.10 && mn >= Lh.screen - 1e-12,
+      '中央値 ' + pct1(med) + '・3%未満 ' + pct1(lo3) + '・最小 ' + pct1(mn) + '（参考：下限なしで置くと 中央値 ' + pct1(medianOf(s0)) + '・3%未満 ' + pct1(shareBelow(s0, 0.03)) + '）');
+  });
+  /* A-2：リボ・ローンは上級では境目比べを出さない。その理由（画面の差4%と内部の距離9%以内を同時に満たす境目がない）を、有効な条件で確かめる */
+  var SR = skillById('repay'), LrH = levelSpec(SR, 'hard'), rngA2 = mulberry32(7600), nValR = 0, maxShR = 0;
+  for (var t9 = 0; t9 < 3000; t9++) {
+    var p9 = LrH.gen(rngA2), a9 = SR.answer(p9);
+    if (!isFinite(a9) || !LrH.valid(p9, a9)) continue;
+    nValR++;
+    maxShR = Math.max(maxShR, SR.toU(a9, p9) / a9);   /* 利息の分が総額に占める割合 */
+  }
+  var maxScrR = maxShR * (Math.exp(LrH.thr[1]) - 1);
+  T('[' + SR.name + '・上級] 境目比べを出さない理由：有効な条件（3,000通りから）で利息の分は総額の一部だけで、境目を内部の距離' + pctL(LrH.thr[1]) + '%以内に置くと画面の差は下限（4%）に届かない',
+    LrH.noThr && nValR >= 500 && maxScrR < LrH.screen, '有効 ' + nValR + '通り・利息の分の割合の最大 ' + pct1(maxShR) + '・画面の差の最大 ' + pct1(maxScrR));
+  /* A-3：上級のリボ・ローンの比べる形の組み合わせの数（v1.4 は200問で17種）。年利と毎月の返済額の組（残高を除く）で数える */
+  var rngA3 = mulberry32(7700), comboR = {}, comboRB = {}, condR = {}, kindR = {}, rcBad = 0;
+  for (var t10 = 0; t10 < 200; t10++) {
+    var qr = makeQuestion('repay', rngA3, 'hard', 'cmp');
+    if (qr.kind !== 'cmp' || !qLevelOk(qr, 'hard')) { rcBad++; continue; }
+    var c1 = qr.p.a + '%/' + qr.p.p, c2 = qr.p2.a + '%/' + qr.p2.p, ck = qr.p.kind + ':' + [c1, c2].sort().join('|');
+    comboR[ck] = 1; comboRB[ck + ':' + qr.p.B] = 1; condR[qr.p.kind + ':' + c1] = 1; condR[qr.p.kind + ':' + c2] = 1; kindR[qr.p.kind] = 1;
+  }
+  var nComboR = Object.keys(comboR).length;
+  T('[' + SR.name + '・上級] どっちが多いの繰り返しが少ない：200問で、年利と毎月の返済額の組み合わせ（残高を除いて数える）が40種以上・リボ払いとローンの両方が出る・どれも上級の規則どおり',
+    rcBad === 0 && nComboR >= 40 && !!kindR['リボ払い'] && !!kindR['ローン'],
+    '組み合わせ ' + nComboR + '種（残高も含めると ' + Object.keys(comboRB).length + '種）・条件 ' + Object.keys(condR).length + '種・規則外 ' + rcBad + '問');
+  T('[' + SR.name + '・上級] どっちが多いの組は、年利も返済額も違う組だけ（同じ年利で返済額だけ違う組は「返済が少ない方が多く払う」で分かるので出さない）',
+    GENC.repay.hard.length === NL && GENC.repay.hard.every(function (q) { return q.p.a !== q.p2.a && (q.p.a - q.p2.a) * (q.p.p - q.p2.p) > 0 && q.p.B === q.p2.B && q.p.kind === q.p2.kind; }));
+  /* A-4：上級で画面の差の下限を満たす境目がどうしても置けないときも、問題数を減らさない */
+  var keepScr = LEVELS.hard.screen, fb2 = null, fb2Err = null;
+  LEVELS.hard.screen = 0.5;   /* 下限を満たす境目が置けない設定にして確かめる（すぐ元に戻す） */
+  try { fb2 = makeQuestion('compound', mulberry32(12), 'hard', 'thr'); } catch (e) { fb2Err = e.message; } finally { LEVELS.hard.screen = keepScr; }
+  T('上級で画面の差の下限を満たす境目がどうしても置けないときも、問題を減らさず上級の比べる形で出す', !fb2Err && !!fb2 && fb2.kind === 'cmp' && fb2.level === 'hard' && qLevelOk(fb2, 'hard'), fb2Err || (fb2 ? fb2.kind : 'なし'));
+  /* B-1：3倍になる年数の計算 */
+  T('3倍の年数 年8%＝14.2749年', near(multipleYears(8, 3), 14.274915, 1e-6));
+  T('3倍の年数 年1%＝110.41年', near(multipleYears(1, 3), 110.409624, 1e-6));
+  T('3倍の年数：(1＋年利)^年数＝3 になり、2倍の年数との比はどの年利でも log2(3)≒1.585（2倍と4倍の間）',
+    [1, 2.5, 6, 8, 12, 15].every(function (r) { var t3x = multipleYears(r, 3), t2x = doublingYears(r); return near(Math.pow(1 + r / 100, t3x), 3, 1e-12) && near(t3x / t2x, Math.log(3) / Math.log(2), 1e-12) && t3x > t2x && t3x < 2 * t2x; }));
+  /* B-2：上級の「お金が増える年数」は3倍（正解・直線・問題文・技能名・答え合わせ） */
+  var SD = skillById('double'), d3Bad = [], hit72 = 0, hit114 = 0, gd3 = GEN.double.hard;
+  gd3.forEach(function (q) {
+    var r = q.p.r, t3x = Math.log(3) / Math.log(1 + r / 100), w = SD.why(q);
+    if (q.p.m !== 3 || !near(q.ans, t3x, 1e-12) || !near(q.ans, indepAnswer('double', q.p), 1e-7) || !near(Math.pow(1 + r / 100, q.ans), 3, 1e-12) || !near(q.lin, 200 / r, 1e-12)) d3Bad.push('値' + JSON.stringify(q.p));
+    else if (SD.question(q.p).indexOf('お金が3倍になるのは何年後') < 0 || qSkillName(SD, q) !== 'お金が3倍になるまでの年数' ||
+      w.indexOf('で3倍です') < 0 || w.indexOf('72の法則') < 0 || w.indexOf('そのままでは届きません') < 0 || w.indexOf('2倍です') >= 0 || w.indexOf('114') >= 0) d3Bad.push('文言' + JSON.stringify(q.p));
+    if (thrSide(72 / r, q.cut) === q.correct) hit72++;
+    if (thrSide(114 / r, q.cut) === q.correct) hit114++;
+  });
+  T('[' + SD.name + '・上級] 3倍になる年数を問う：' + NL + '問すべて、正解＝ln3÷ln(1＋年利)（独立した計算と一致）・直線＝200÷年利・問題文と技能名が3倍・答え合わせは「72の法則ではそのままでは届かない」',
+    gd3.length === NL && d3Bad.length === 0, d3Bad.slice(0, 3).join(' '));
+  T('[' + SD.name + '・上級] 72の法則（2倍の目安）をそのまま使っても、正解の側は半分ほどしか当たらない（65%以下）',
+    gd3.length === NL && hit72 / NL <= 0.65 && gd3.every(function (q) { return Math.abs(Math.log((72 / q.p.r) / q.ans)) > MARGIN_U; }),
+    '72÷年利で当たる ' + pct1(hit72 / NL) + '（参考：114÷年利なら ' + pct1(hit114 / NL) + '。114の法則は答え合わせでは示さない）');
+  /* B-3：入門・ふつうは2倍のまま */
+  var d2Bad = [];
+  ['intro', 'normal'].forEach(function (lv) {
+    GEN.double[lv].forEach(function (q) {
+      var w = SD.why(q), qt = SD.question(q.p);
+      if ('m' in q.p || q.ans !== doublingYears(q.p.r) || q.lin !== 100 / q.p.r || qt.indexOf('お金が2倍になるのは何年後') < 0 || qt.indexOf('3倍') >= 0 ||
+        qSkillName(SD, q) !== SD.name || w.indexOf('で2倍です') < 0 || w.indexOf('72÷') < 0 || w.indexOf('3倍') >= 0) d2Bad.push(lv + JSON.stringify(q.p));
+    });
+  });
+  T('[' + SD.name + '] 入門・ふつうは2倍のまま：正解（ln2÷ln(1＋年利)）・直線（100÷年利）・問題文・技能名・答え合わせ（72の法則）が v1.4 と同じ',
+    GEN.double.intro.length === NL && GEN.double.normal.length === NL && d2Bad.length === 0 && SD.name === 'お金が2倍になるまでの年数', d2Bad.slice(0, 3).join(' '));
+  /* 上級の新しい文言に、効果の謳い文句・ポイントの文言がない */
+  var hardTxt = [LEVELS.hard.desc];
+  gd3.slice(0, 30).forEach(function (q) { hardTxt.push(SD.question(q.p), qSkillName(SD, q), SD.why(q), q.labels[0], q.labels[1]); });
+  GENC.repay.hard.slice(0, 30).forEach(function (q) { hardTxt.push(SR.pair.ask(q.p), q.labels[0], q.labels[1], cmpWhy(q)); });
+  var hJoin = hardTxt.join('\n'), badH = BANNED_WORDS.filter(function (w) { return hJoin.indexOf(w) >= 0; });
+  T('上級の新しい文言（3倍の問題文・技能名・答え合わせ、リボ・ローンの比べる組、難易度の説明）に、効果の謳い文句・ポイントの文言がない', badH.length === 0 && LEVELS.hard.desc.indexOf('3倍') >= 0, badH.join(','));
+
   /* 難易度の保存と、セッションへの反映 */
   var sl = blankState(), sl2 = blankState(); sl2.level = 'hard';
   var sl3 = blankState(); sl3.level = 'xx';
@@ -1351,10 +1659,10 @@ function runTests() {
     GEN[S.id].intro.slice(0, 50).forEach(function (q) { allText.push(glossText(S, q.p)); });
   });
   LEVEL_IDS.forEach(function (lv) { allText.push(LEVELS[lv].desc); });
-  GLOSSARY.forEach(function (w) { allText.push(w.word, w.def, w.wrong, w.note); });
+  GLOSSARY.forEach(function (w) { allText.push(w.word, w.def, w.wrong, w.note, w.hwrong, w.hnote); });
   SKILLS.forEach(function (S) { if (S.pair) { var qq = GENC[S.id].normal.slice(0, 30); allText.push(S.pair.tail); qq.forEach(function (q) { allText.push(S.pair.ask(q.p), q.labels[0], q.labels[1], cmpWhy(q)); }); } GEN[S.id].normal.slice(0, 30).forEach(function (q) { allText.push(S.question(q.p), q.labels[0], q.labels[1], S.why(q)); }); });
   var joined = allText.join('\n'), badW = BANNED_WORDS.filter(function (w) { return joined.indexOf(w) >= 0; });
-  T('学ぶページ・言い換え・難易度の説明・言葉の30語・二択の問題文と答え合わせに、効果の謳い文句・ポイントの文言がない', badW.length === 0, badW.join(','));
+  T('学ぶページ・言い換え・難易度の説明・言葉の30語（上級の誤答と答え合わせを含む）・二択の問題文と答え合わせに、効果の謳い文句・ポイントの文言がない', badW.length === 0, badW.join(','));
 
   /* 13. 練習モード（本編の5問を終えた後、回数無制限・記録には数えない） */
   var D0 = '2026-12-07', sp = blankState(), rngP = mulberry32(4242);
@@ -1415,7 +1723,9 @@ function runTests() {
   var nRe0 = (setLevel(os.st, 'hard', D0, os.rng), ps0.qs.filter(function (q) { return q.level === 'hard'; }).length);
   T('練習の難易度：開始画面で変えると、まだ解いていない5問すべてが新しい難易度で作り直される（並びは同じ）', os.st.practice === ps0 && startPractice(os.st, D0, os.rng) === ps0 && ps0.level === 'hard' && nRe0 === 5 && ps0.qs.every(function (q) { return qLevelOk(q, 'hard'); }) && JSON.stringify(qsItems(ps0.qs)) === skel0);
   /* 練習の途中（1〜4問を答えた後）で 入門→上級・上級→入門 に変える（60回） */
-  var swBad = '', dAcc = { intro: { old: 0, nw: 0, n: 0 }, hard: { old: 0, nw: 0, n: 0 } }, outIntro = 0, rebuilt = 0;
+  var swBad = '', dAcc = { intro: { old: 0, nw: 0, n: 0 }, hard: { old: 0, nw: 0, n: 0 } }, outIntro = 0, rebuilt = 0, toCmp = 0;
+  /* 形（境目比べ／どっちが多い）は変えない。例外は1つだけ：上級で境目比べを出さない技能（v1.4.1：リボ・ローン）の境目比べは、上級ではどっちが多いになる */
+  function formKept(o, n, lv) { return n.kind === o.kind || (o.kind === 'thr' && n.kind === 'cmp' && levelSpec(skillById(o.skill), lv).noThr); }
   for (var sw = 0; sw < 60; sw++) {
     var from = sw % 2 ? 'hard' : 'intro', to = sw % 2 ? 'intro' : 'hard', o2 = mainDone(from, 800 + sw), st2 = o2.st;
     var pq = startPractice(st2, D0, o2.rng), k5 = 1 + (sw >> 1) % 4;
@@ -1423,18 +1733,18 @@ function runTests() {
     var oldQs = JSON.parse(JSON.stringify(pq.qs)), sessSnap = JSON.stringify(st2.sessions), why = '';
     setLevel(st2, to, D0, o2.rng);
     if (JSON.stringify(pq.qs.slice(0, k5)) !== JSON.stringify(oldQs.slice(0, k5))) why = '答えた問題が変わった';
-    else if (JSON.stringify(qsItems(pq.qs)) !== JSON.stringify(qsItems(oldQs)) || pq.qs.some(function (q, i) { return q.kind !== oldQs[i].kind || q.word !== oldQs[i].word; })) why = '並びが変わった';
+    else if (JSON.stringify(qsItems(pq.qs)) !== JSON.stringify(qsItems(oldQs)) || pq.qs.some(function (q, i) { return !formKept(oldQs[i], q, to) || q.word !== oldQs[i].word; })) why = '並びが変わった';
     else if (!pq.qs.slice(k5).every(function (q) { return qLevelOk(q, to); })) why = '次の問題が新しい難易度の規則どおりでない';
     else if (st2.level !== to || pq.level !== to) why = '設定に反映されない';
     else if (JSON.stringify(st2.sessions) !== sessSnap || st2.inProgress !== null) why = '本編の記録が変わった';
     if (why && !swBad) swBad = (sw + 1) + '回目：' + why;
     for (var i5 = k5; i5 < 5; i5++) {
       var nq = pq.qs[i5], oq = oldQs[i5]; if (nq.kind === 'word') continue;
-      rebuilt++; dAcc[to].old += qDist(oq); dAcc[to].nw += qDist(nq); dAcc[to].n++;
+      rebuilt++; dAcc[to].old += qDist(oq); dAcc[to].nw += qDist(nq); dAcc[to].n++; if (oq.kind !== nq.kind) toCmp++;
       if (to === 'hard' && outsideOf(nq, levelSpec(skillById(nq.skill), 'intro').ranges)) outIntro++;
     }
   }
-  T('練習の難易度：途中で変えると、答えた問題（答え合わせ中を含む）はそのまま、次の問題から新しい難易度の範囲・余裕で作り直され、並び（言葉／直感・技能・形）は変わらない（60回・入門⇄上級）', swBad === '' && rebuilt > 0, swBad || ('作り直した直感 ' + rebuilt + '問'));
+  T('練習の難易度：途中で変えると、答えた問題（答え合わせ中を含む）はそのまま、次の問題から新しい難易度の範囲・余裕で作り直され、並び（言葉／直感・技能・形）は変わらない（60回・入門⇄上級。上級で境目比べを出さないリボ・ローンの境目比べだけは、どっちが多いになる）', swBad === '' && rebuilt > 0, swBad || ('作り直した直感 ' + rebuilt + '問（うちリボ・ローンの境目比べ→どっちが多い ' + toCmp + '問）'));
   var mx = function (a, key) { return a.n ? '×' + Math.exp(a[key] / a.n).toFixed(3) : '—'; };
   T('練習の難易度：途中で変えると、次の問題から境目の余裕・比べる差が変わる（入門→上級で近く、上級→入門で遠く）', dAcc.hard.n > 0 && dAcc.intro.n > 0 && dAcc.hard.nw < dAcc.hard.old && dAcc.intro.nw > dAcc.intro.old,
     '入門→上級 ' + mx(dAcc.hard, 'old') + '→' + mx(dAcc.hard, 'nw') + '・上級→入門 ' + mx(dAcc.intro, 'old') + '→' + mx(dAcc.intro, 'nw'));
@@ -1493,6 +1803,34 @@ function runTests() {
   for (var t3 = 0; t3 < 6000; t3++) { var w3 = GLOSSARY[t3 % GLOSSARY.length], q3 = makeWordQuestion(w3.id, rngW, 'normal'); posW[q3.correct]++; posWS[w3.skill] = posWS[w3.skill] || [0, 0]; posWS[w3.skill][q3.correct]++; }
   T('言葉：正しい説明の位置（上／下）が偏らない（全体・技能ごとに各40〜60%）', sideOk(posW) && SKILL_IDS.every(function (id) { return sideOk(posWS[id]); }), pctStr(posW));
   T('言葉：学ぶページの各技能に、その技能の5語が言葉の問題と同じデータ（同じ定義）で載る', SKILL_IDS.every(function (id) { var lw = learnWords(id); return lw.length === 5 && lw.every(function (w) { return w.skill === id && wordById(w.id) === w; }); }));
+
+  /* 15b. 言葉（上級・v1.4）：間違いの説明を、正しい説明と紛らわしいもの（言葉の一部が合っている・似た言葉の定義と取り違える）にする */
+  var hwBad = GLOSSARY.filter(function (w) {
+    var hw = w.hwrong;
+    return !(typeof hw === 'string' && hw.length >= 8 && hw !== w.def && hw !== w.wrong && hw.indexOf(w.def) < 0 && w.def.indexOf(hw) < 0 &&
+      Math.min(w.def.length, hw.length) / Math.max(w.def.length, hw.length) >= 0.7 && typeof w.hnote === 'string' && w.hnote.length >= 8 && w.hnote !== w.note);
+  }).map(function (w) { return w.id; });
+  T('言葉（上級）：30語すべてに上級用の紛らわしい誤答と答え合わせの1行があり、誤答は定義・ふつうの誤答と違い、正しい説明をそのまま含まず（付け足しで見分けられない）、長さも近い（短い方が長い方の7割以上）', hwBad.length === 0, hwBad.join(','));
+  var defLonger = GLOSSARY.filter(function (w) { return w.def.length > (w.hwrong || '').length; }).length, hwLonger = GLOSSARY.filter(function (w) { return (w.hwrong || '').length > w.def.length; }).length;
+  T('言葉（上級）：正しい説明の方が長い語と誤答の方が長い語が、どちらも10語以上（長さの傾向で答えが分からない）', defLonger >= 10 && hwLonger >= 10, '正しい説明が長い ' + defLonger + '語・誤答が長い ' + hwLonger + '語');
+  var hwReg = [];
+  GLOSSARY.forEach(function (w, gi) {
+    for (var s = 0; s < 20; s++) {
+      var sd = 900 + gi * 31 + s, qh = makeWordQuestion(w.id, mulberry32(sd), 'hard'), qn = makeWordQuestion(w.id, mulberry32(sd), 'normal'), qi = makeWordQuestion(w.id, mulberry32(sd), 'intro');
+      if (qh.level !== 'hard' || qh.labels[qh.correct] !== w.def || qh.labels[1 - qh.correct] !== w.hwrong || qn.labels[1 - qn.correct] !== w.wrong || qi.labels[1 - qi.correct] !== w.wrong ||
+        qh.correct !== qn.correct || !qCorrectOk(qh) || !qCorrectOk(qn) || !qCorrectOk(qi)) { hwReg.push(w.id); break; }
+    }
+  });
+  T('言葉（上級）：上級の言葉の問題は 正解＝定義・もう一方＝上級用の誤答（30語すべて）。入門・ふつうはこれまでどおりの誤答', hwReg.length === 0, hwReg.join(','));
+  var posH = [0, 0], posHS = {}, rngHW = mulberry32(8181);
+  for (var t7 = 0; t7 < 6000; t7++) { var w7 = GLOSSARY[t7 % GLOSSARY.length], q7 = makeWordQuestion(w7.id, rngHW, 'hard'); posH[q7.correct]++; posHS[w7.skill] = posHS[w7.skill] || [0, 0]; posHS[w7.skill][q7.correct]++; }
+  T('言葉（上級）：正しい説明の位置（上／下）が偏らない（全体・技能ごとに各40〜60%）', sideOk(posH) && SKILL_IDS.every(function (id) { return sideOk(posHS[id]); }), pctStr(posH));
+  var noteBad = GLOSSARY.filter(function (w) {
+    var qh = makeWordQuestion(w.id, mulberry32(3), 'hard'), qn = makeWordQuestion(w.id, mulberry32(3), 'normal');
+    var old = { kind: 'word', skill: w.skill, word: w.id, level: 'hard', correct: 0, labels: [w.def, w.wrong] };   /* v1.3.1 で作られ、途中のまま残っている上級の問題 */
+    return wordNoteFor(qh) !== w.hnote || wordNoteFor(qn) !== w.note || wordNoteFor(old) !== w.note;
+  }).map(function (w) { return w.id; });
+  T('言葉（上級）：答え合わせの1行は、画面に出した誤答に合うもの（上級の誤答には上級の1行。前の版で作られた途中の問題には、これまでの1行）', noteBad.length === 0, noteBad.join(','));
 
   /* 16. 言葉の記録と再出題 */
   var sv1 = blankState(), ivW = [], ivH = [], svH = blankState(), dsW = ['2026-12-01', '2026-12-02', '2026-12-05', '2026-12-12', '2026-12-26', '2027-01-25'];
@@ -1678,10 +2016,11 @@ function chartFor(q, chosen) {
       points: [{ x: p.n, y: q.ans, color: ACT, label: '実際 ' + fmtExact('x', q.ans) }, { x: p.n, y: q.lin, color: LIN, label: '直線 ' + fmtExact('x', q.lin) }] }) + legLine;
   }
   if (q.skill === 'double') {
-    var x1 = upper([q.ans, q.lin, band[0], band[1]]) * 1.12;
-    return svgChart({ aria: '2倍になるまでの年数：複利と単利の比較', x0: 0, x1: x1, y0: 1, y1: 2.3, bandX: band, hit: hit, xFmt: yearFmt, yFmt: function (v) { return trimNum(v) + '倍'; }, xLabel: '経過年数', hLines: [{ y: 2 }],
+    /* 何倍になるまでか（入門・ふつう＝2倍、上級＝3倍。v1.4.1）で、目標の線・縦軸の上端・点の高さを合わせる */
+    var mt = multOf(p), x1 = upper([q.ans, q.lin, band[0], band[1]]) * 1.12;
+    return svgChart({ aria: mt + '倍になるまでの年数：複利と単利の比較', x0: 0, x1: x1, y0: 1, y1: mt + 0.3, bandX: band, hit: hit, xFmt: yearFmt, yFmt: function (v) { return trimNum(v) + '倍'; }, xLabel: '経過年数', hLines: [{ y: mt }],
       series: [{ pts: curve(function (t) { return 1 + p.r / 100 * t; }, 0, x1, 2), color: LIN, dash: '6 4', width: 2 }, { pts: curve(function (t) { return compoundMultiple(p.r, t); }, 0, x1, 80), color: ACT }],
-      points: [{ x: q.ans, y: 2, color: ACT, label: '実際 ' + fmtExact('yr', q.ans), dy: 16, anchor: q.ans < x1 * 0.5 ? 'start' : 'end' }, { x: q.lin, y: 2, color: LIN, label: '直線 ' + fmtExact('yr', q.lin), dy: -14, anchor: q.lin < x1 * 0.5 ? 'start' : 'end' }] }) + legLine;
+      points: [{ x: q.ans, y: mt, color: ACT, label: '実際 ' + fmtExact('yr', q.ans), dy: 16, anchor: q.ans < x1 * 0.5 ? 'start' : 'end' }, { x: q.lin, y: mt, color: LIN, label: '直線 ' + fmtExact('yr', q.lin), dy: -14, anchor: q.lin < x1 * 0.5 ? 'start' : 'end' }] }) + legLine;
   }
   if (q.skill === 'inflation') {
     return svgChart({ aria: '実質価値の目減り：割合で減る曲線と直線の比較', x0: 0, x1: p.n, y0: 0, y1: 105, bandY: band, hit: hit, xFmt: yearFmt, yFmt: manAxis, xLabel: '経過年数',
@@ -1914,7 +2253,7 @@ function renderQuestion() {
       '<p class="qtext">「' + esc(W.word) + '」' + (W.yomi ? '（' + esc(W.yomi) + '）' : '') + 'とは、どういう意味？</p>' +
       '<p class="note">正しい説明を選んでください。</p>';
   } else {
-    h += '<div class="skill">' + esc(S.name) + lvTag + '</div>';
+    h += '<div class="skill">' + esc(qSkillName(S, q)) + lvTag + '</div>';
     if (q.kind === 'cmp') h += '<p class="qtext">' + esc(S.pair.ask(q.p)) + '</p>';
     else { var tw = thrWords(S.unit); h += '<p class="qtext">' + esc(S.question(q.p)) + '</p><p class="ask">答えは <b>' + esc(q.cutLabel) + '</b> より' + tw[0] + '？' + tw[1] + '？</p>'; }
     h += (lv === 'intro' ? '<p class="gloss">ことば：' + esc(glossText(S, q.p)) + '</p>' : '') +
@@ -1948,7 +2287,7 @@ function renderReveal(q, a, scroll) {
     var W = wordById(q.word);
     h = a.hit ? '<p class="verdict ok">当たり</p>' : '<p class="verdict ng">外れ</p>';
     h += '<p>「' + esc(W.word) + '」の意味：<b>' + esc(W.def) + '</b></p>';
-    h += '<p class="why">' + esc(W.note) + '</p>';
+    h += '<p class="why">' + esc(wordNoteFor(q)) + '</p>';
     h += '<button class="linkbtn" id="learnLink2">' + esc(S.name) + 'の言葉をまとめて見る（学ぶ）</button>';
   } else if (q.kind === 'cmp') {
     h = a.hit ? '<p class="verdict ok">当たり</p>' : '<p class="verdict ng">外れ</p>';
@@ -2086,6 +2425,12 @@ function runDomTests() {
   tmp.innerHTML = chartFor(makeQuestion('repay', mulberry32(3), 'normal', 'thr'), 0) + chartFor(makeQuestion('double', mulberry32(4), 'normal', 'thr'), 1) +
     chartFor(makeQuestion('inflation', mulberry32(5), 'intro', 'thr'), 1) + chartFor(makeQuestion('saving', mulberry32(6), 'normal', 'cmp'), 0) + chartFor(makeQuestion('repay', mulberry32(7), 'hard', 'cmp'), 1);
   T('[画面] 図（SVG）が描ける（境目比べ3つ・どっちが多い2つ）', tmp.querySelectorAll('svg').length === 5);
+  var t3d = document.createElement('div');
+  t3d.innerHTML = chartFor(makeQuestion('double', mulberry32(8), 'hard', 'thr'), 0) + chartFor(makeQuestion('double', mulberry32(8), 'normal', 'thr'), 1);
+  var sv3 = t3d.querySelectorAll('svg');
+  T('[画面] 上級の年数の図は3倍（「3倍になるまでの年数」・縦軸に3倍）、ふつうの図は2倍のまま（v1.4.1）',
+    sv3.length === 2 && sv3[0].getAttribute('aria-label').indexOf('3倍になるまでの年数') === 0 && sv3[0].textContent.indexOf('3倍') >= 0 &&
+    sv3[1].getAttribute('aria-label').indexOf('2倍になるまでの年数') === 0 && sv3[1].textContent.indexOf('3倍') < 0);
   var lt = document.createElement('div'); lt.innerHTML = SKILLS.map(function (S) { return learnHtml(S.id); }).join('');
   var ltxt = lt.textContent, lbad = (['貯まる', '儲か', '必ず増え', 'ポイント'].filter(function (w) { return ltxt.indexOf(w) >= 0; }));
   T('[画面] 学ぶページ6つが描け、5つの見出し（言葉の一覧を含む）と「投資助言ではありません」の注記があり、効果の文言がない', lt.querySelectorAll('h1').length === 6 && lt.querySelectorAll('h2').length === 30 && ltxt.split('投資助言ではありません').length - 1 === 6 && lbad.length === 0, lbad.join(','));
