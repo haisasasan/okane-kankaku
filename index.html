@@ -60,6 +60,9 @@
   .offer { border:2px solid var(--accent); }
   .price { font-size:22px; font-weight:700; }
   .muted { color:var(--sub); font-size:14px; }
+  .pmode { background:#fff3e0; border-left:4px solid var(--linear); border-radius:8px; padding:8px 12px; margin:0 0 10px; font-size:15px; font-weight:600; color:#7a3a10; }
+  .btn.danger { background:var(--ng); border-color:var(--ng); }
+  .linkbtn.danger { color:var(--ng); }
   .skilltbl { width:100%; border-collapse:collapse; font-size:14px; margin-top:6px; }
   .skilltbl td { padding:5px 2px; border-top:1px solid var(--line); }
   .skilltbl td.r { text-align:right; white-space:nowrap; }
@@ -390,7 +393,7 @@ function planSession(skills, today, rng) {
 
 /* --- 状態 --- */
 function blankState() {
-  return { v: 1, createdAt: null, variant: null, level: DEFAULT_LEVEL, skills: {}, sessions: [], inProgress: null, intent: null, intentSkipped: false,
+  return { v: 1, createdAt: null, variant: null, level: DEFAULT_LEVEL, skills: {}, sessions: [], inProgress: null, practice: null, intent: null, intentSkipped: false,
     startDate: null, weekly: { goal: 4, tickets: 1, streak: 0, lastWeek: null, used: 0 },
     offer: { shownDates: [], clicks: 0, firstClickAt: null, lastClickAt: null } };
 }
@@ -414,14 +417,15 @@ function startSession(st, today, rng) {
   st.inProgress = { date: today, level: lv, qs: plan.map(function (id) { return makeQuestion(id, rng, lv); }), answers: [] };
   return st.inProgress;
 }
-function answerCurrent(st, chosen, today) {
-  var ip = st.inProgress, q = ip.qs[ip.answers.length];
+function answerIn(st, ip, chosen, today) {
+  var q = ip.qs[ip.answers.length];
   var err = intuitionErr(q, chosen), hit = chosen === q.correct;
   ip.answers.push({ skill: q.skill, chosen: chosen, correct: q.correct, hit: hit, err: err });
   if (!st.skills[q.skill]) st.skills[q.skill] = newSkillState();
   updateSkill(st.skills[q.skill], err, hit, today);
   return ip.answers[ip.answers.length - 1];
 }
+function answerCurrent(st, chosen, today) { return answerIn(st, st.inProgress, chosen, today); }
 function completeSession(st, today) {
   var ans = st.inProgress.answers, sum = 0, hits = 0;
   ans.forEach(function (a) { sum += Math.abs(a.err); if (a.hit) hits++; });
@@ -431,6 +435,30 @@ function completeSession(st, today) {
   if (!st.startDate) { st.startDate = today; st.weekly.lastWeek = weekStart(today); }
   return rec;
 }
+
+/* --- 練習モード ---
+   今日の5問（本編）を終えた日だけ始められ、回数の制限はない。出題は本編と同じ（planSession＋makeQuestion、難易度は st.level）。
+   技能ごとの誤差の記録（st.skills）は本編と同じく更新する（学習には効く）。
+   練習は st.practice にだけ持ち、st.sessions には入れない。今日の5問の達成・週の目標・連続記録・誤差の推移・価格の表示条件は
+   すべて st.sessions から数えるので、練習はそれらに数えられない。本編の「1日5問」の規則（canStartToday）は変えない。 */
+function canPractice(st, today) { return doneToday(st, today); }
+function startPractice(st, today, rng) {
+  if (st.practice && st.practice.date === today) return st.practice;
+  if (!canPractice(st, today)) return null;
+  var plan = planSession(st.skills, today, rng), lv = levelOk(st.level) ? st.level : DEFAULT_LEVEL;
+  st.practice = { date: today, level: lv, practice: true, qs: plan.map(function (id) { return makeQuestion(id, rng, lv); }), answers: [] };
+  return st.practice;
+}
+function answerPractice(st, chosen, today) { return answerIn(st, st.practice, chosen, today); }
+function completePractice(st) {
+  var ans = st.practice.answers, sum = 0, hits = 0;
+  ans.forEach(function (a) { sum += Math.abs(a.err); if (a.hit) hits++; });
+  st.practice = null;
+  return { practice: true, items: ans, meanErr: ans.length ? sum / ans.length : 0, errPct: errPct(ans.length ? sum / ans.length : 0), hits: hits };
+}
+
+/* --- 記録のリセット（技能の記録・連続・休み券・価格の割り当て・いつどこで・難易度を含めて初回の状態に戻す） --- */
+function resetState() { return blankState(); }
 
 /* --- 週の目標と休み券 --- */
 function countDays(sessions, from, to) { var seen = {}; sessions.forEach(function (s) { if (s.date >= from && s.date < to) seen[s.date] = 1; }); return Object.keys(seen).length; }
@@ -879,6 +907,45 @@ function runTests() {
   LEVEL_IDS.forEach(function (lv) { allText.push(LEVELS[lv].desc); });
   var joined = allText.join('\n'), badW = BANNED_WORDS.filter(function (w) { return joined.indexOf(w) >= 0; });
   T('学ぶページ・言い換え・難易度の説明に、効果の謳い文句・ポイントの文言がない', badW.length === 0, badW.join(','));
+
+  /* 13. 練習モード（本編の5問を終えた後、回数無制限・記録には数えない） */
+  var D0 = '2026-12-07', sp = blankState(), rngP = mulberry32(4242);
+  T('練習：今日の5問を終える前は練習を始められない（本編が先）', !canPractice(sp, D0) && startPractice(sp, D0, rngP) === null && sp.practice === null);
+  startSession(sp, D0, rngP); for (var a3 = 0; a3 < 5; a3++) answerCurrent(sp, a3 % 4, D0); completeSession(sp, D0); evaluateWeeks(sp, D0);
+  var pr0 = startPractice(sp, D0, rngP);
+  T('練習：今日分を終えた状態でも練習の5問が作れる（本編は同じ日にもう始められないまま）', !!pr0 && pr0.practice === true && pr0.qs.length === 5 && pr0.date === D0 && !canStartToday(sp, D0) && startSession(sp, D0, rngP) === null);
+  T('練習：出題は本編と同じ仕組み（難易度の設定どおり・正解は1つの範囲）', pr0.level === sp.level && pr0.qs.every(function (q) { return q.level === sp.level && bucketIndex(q.cuts, q.ans) === q.correct; }));
+  var keepP = JSON.stringify(pr0.qs); startPractice(sp, D0, rngP);
+  T('練習：途中で開き直しても問題は作り直さない', JSON.stringify(sp.practice.qs) === keepP);
+  var snap = { sessions: JSON.stringify(sp.sessions), weekly: JSON.stringify(sp.weekly), wv: JSON.stringify(weekView(sp, D0)), startDate: sp.startDate, offer: offerEligible(sp) };
+  var spNo = JSON.parse(JSON.stringify(sp)); /* 練習をしなかった場合の比較用 */
+  var skBefore = JSON.parse(JSON.stringify(sp.skills)), nBefore = 0, nAnswered = 0, skTouched = {};
+  SKILL_IDS.forEach(function (id) { nBefore += sp.skills[id] ? sp.skills[id].n : 0; });
+  var sets = 0, setOk = true;
+  for (var ps = 0; ps < 10; ps++) {
+    var prx = startPractice(sp, D0, rngP); if (!prx || prx.answers.length !== 0) setOk = false;
+    for (var a4 = 0; a4 < 5; a4++) { var qx = prx.qs[a4]; skTouched[qx.skill] = 1; answerPractice(sp, (qx.correct + 1 + a4 % 3) % 4, D0); nAnswered++; }
+    var recP = completePractice(sp); if (recP.items.length !== 5 || sp.practice !== null || recP.hits !== 0) setOk = false; else sets++;
+  }
+  T('練習：回数の制限なく続けて作れる（10回×5問）', setOk && sets === 10, sets + '回');
+  T('練習：解いても今日の5問の達成・週の進捗・連続記録・休み券・価格の表示条件は変わらない', JSON.stringify(sp.sessions) === snap.sessions && JSON.stringify(sp.weekly) === snap.weekly && JSON.stringify(weekView(sp, D0)) === snap.wv && sp.startDate === snap.startDate && offerEligible(sp) === snap.offer && sp.sessions.length === 1);
+  /* 翌週以降の週の評価も、練習あり／なしで同じになること */
+  evaluateWeeks(sp, '2026-12-21'); evaluateWeeks(spNo, '2026-12-21');
+  T('練習：翌週以降の週の評価（連続・休み券）も練習なしと同じ', JSON.stringify(sp.weekly) === JSON.stringify(spNo.weekly));
+  var nAfter = 0, ewChanged = false;
+  SKILL_IDS.forEach(function (id) { nAfter += sp.skills[id] ? sp.skills[id].n : 0; if (skTouched[id] && (!skBefore[id] || skBefore[id].ewma !== sp.skills[id].ewma)) ewChanged = true; });
+  T('練習：技能ごとの誤差の記録は更新される（回数・ずれ）', nAfter === nBefore + nAnswered && ewChanged, nBefore + '→' + nAfter);
+  var sp2 = startPractice(sp, D0, rngP); answerPractice(sp, 0, D0);
+  T('練習：途中の練習も JSON にして戻すと保たれる', JSON.stringify(normalizeState(JSON.parse(JSON.stringify(sp)))) === JSON.stringify(sp) && sp2.answers.length === 1);
+  T('練習：翌日は本編から（練習より先に今日の5問）', canStartToday(sp, '2026-12-08') && !canPractice(sp, '2026-12-08') && startPractice(sp, '2026-12-08', rngP) === null);
+  T('練習：古い状態（practice の項目なし）を読んでも練習の欄が補われる', normalizeState({ sessions: [], skills: {}, weekly: {}, offer: {} }).practice === null);
+
+  /* 14. 記録のリセット */
+  var sr = JSON.parse(JSON.stringify(sp)); sr.level = 'hard'; sr.variant = 'B'; sr.intent = { when: '昼休み', where: '家のソファ', time: '12:15' }; sr.offer.clicks = 2; sr.weekly.streak = 3;
+  var srOk = sr.sessions.length > 0 && Object.keys(sr.skills).length > 0;
+  sr = resetState();
+  T('リセット：技能の記録・本編・練習・連続・休み券・価格の割り当て・いつどこで が初期化される', srOk && JSON.stringify(sr) === JSON.stringify(blankState()) && sr.sessions.length === 0 && Object.keys(sr.skills).length === 0 && sr.inProgress === null && sr.practice === null && sr.weekly.streak === 0 && sr.weekly.tickets === 1 && sr.variant === null && sr.intent === null && sr.offer.clicks === 0 && sr.startDate === null);
+  T('リセット：難易度は入門に戻り、その日の5問をまた始められる', sr.level === 'intro' && canStartToday(sr, D0) && !!startSession(sr, D0, rngP) && sr.inProgress.level === 'intro');
   return R;
 }
 
@@ -1057,6 +1124,7 @@ function renderHome() {
   } else {
     h += '<div class="card"><h2>今日の5問は終わりました</h2><p>また明日。' + (store.intent ? esc(planSentence(store.intent)) : '') + '</p>' +
       (store.intent ? '' : '<button class="btn sub" id="intentBtn">いつ・どこでやるかを決める</button>') + '</div>';
+    h += practiceEntryHtml(t);
   }
   h += '<div class="card" id="levelCard">' + levelCardInner(t) + '</div>';
   h += '<div class="card"><h2>学ぶ（参考書）</h2><p class="muted">複利・インフレ・信託報酬・リボ払いなどの言葉の意味と計算の考え方を、数字の例つきで説明します。読むだけで使えます。</p><button class="btn sub" id="learnBtn">学ぶ（参考書）を開く</button></div>';
@@ -1064,10 +1132,34 @@ function renderHome() {
   if (!canStartToday(store, t)) h += offerCard(t);
   if (store.intent) h += '<p><button class="linkbtn" id="intentBtn2">いつ・どこでやるかを変える</button></p>';
   if (memOnly) h += '<p class="muted">この端末では記録を保存できないため、閉じると記録が消えます。</p>';
+  h += '<p><button class="linkbtn danger" id="resetBtn">記録をリセットする</button></p>';
   show(h);
   on('goBtn', beginOrResume); on('intentBtn', function () { renderIntent(false); }); on('intentBtn2', function () { renderIntent(false); });
-  on('learnBtn', renderLearnIndex);
+  on('learnBtn', renderLearnIndex); on('practiceBtn', beginPractice); on('resetBtn', renderResetConfirm);
   bindLevel(t); bindOffer();
+}
+
+/* --- 練習モード（ホームの入口） --- */
+var PRACTICE_NOTE = '練習は記録（連続・週の目標）には入りません。';
+function practiceEntryHtml(t) {
+  var resume = store.practice && store.practice.date === t && store.practice.answers.length > 0;
+  return '<div class="card"><h2>練習モード</h2><p class="muted">もっと解きたいときは、回数の制限なく続けられます。技能ごとの「ずれ」の記録には反映されます。</p>' +
+    '<p class="pmode">' + esc(PRACTICE_NOTE) + '</p><button class="btn sub" id="practiceBtn">' + (resume ? '練習を続ける' : '練習モードでもっと解く') + '</button></div>';
+}
+
+/* --- 記録のリセット --- */
+function renderResetConfirm() {
+  var h = '<h1>記録をリセットしますか？</h1><div class="card"><p>この端末に保存した記録をすべて消して、はじめて開いたときの状態に戻します。</p>' +
+    '<p class="muted">消えるもの：技能ごとの「ずれ」の記録・これまでの結果と誤差の推移・今週の記録と連続達成・休み券・途中の問題と練習・「いつ・どこで」の予定・難易度（「入門」に戻ります）・価格の表示の割り当て。</p>' +
+    '<p><b>消した記録は元に戻せません。</b></p>' +
+    '<button class="btn danger" id="doReset">リセットする</button><button class="btn sub" id="cancelReset">やめる</button></div>';
+  show(h);
+  on('doReset', function () {
+    store = resetState(); curMode = 'main';
+    store.createdAt = new Date().toISOString(); assignVariant(store, Math.random);
+    save(); renderHome();
+  });
+  on('cancelReset', renderHome);
 }
 
 /* --- 難易度の選択（ホーム） --- */
@@ -1110,7 +1202,7 @@ function learnHtml(id) {
 }
 function renderLearn(id, from) {
   if (!LEARN[id]) return renderLearnIndex();
-  var fromQ = from === 'q' && store.inProgress;
+  var fromQ = from === 'q' && curSet();
   var h = learnHtml(id) + (fromQ ? '<button class="btn" id="backBtn">問題に戻る</button>' : '<button class="btn sub" id="backBtn">学ぶ（参考書）の一覧へ</button><button class="btn" id="toHome">ホームへ</button>');
   show(h);
   on('backBtn', fromQ ? renderQuestion : renderLearnIndex); on('toHome', renderHome);
@@ -1118,16 +1210,25 @@ function renderLearn(id, from) {
 function planSentence(it) { return it.when + (it.time ? '（' + it.time + '）' : '') + 'に、' + it.where + 'で、今日の5問をやる'; }
 
 /* --- 1問の流れ --- */
+/* 画面が扱っている問題の組：'main'＝今日の5問（store.inProgress）、'practice'＝練習（store.practice） */
+var curMode = 'main';
+function curSet() { return curMode === 'practice' ? store.practice : store.inProgress; }
 function beginOrResume() {
-  var t = today();
+  var t = today(); curMode = 'main';
   if (!store.inProgress || store.inProgress.date !== t) { store.inProgress = null; if (!startSession(store, t, Math.random)) return renderHome(); }
   save(); renderQuestion();
 }
+function beginPractice() {
+  var t = today();
+  if (!startPractice(store, t, Math.random)) return renderHome();
+  curMode = 'practice'; save(); renderQuestion();
+}
 function renderQuestion() {
-  var ip = store.inProgress, idx = Math.min(ip.answers.length, ip.qs.length - 1), q = ip.qs[idx], S = skillById(q.skill);
-  var answered = ip.answers.length > idx;
+  var ip = curSet(), idx = Math.min(ip.answers.length, ip.qs.length - 1), q = ip.qs[idx], S = skillById(q.skill);
+  var answered = ip.answers.length > idx, isPr = curMode === 'practice';
   var lv = q.level || 'normal';
-  var h = '<div class="card"><div class="skill">' + esc(S.name) + '<span class="lvl">（' + esc(levelName(lv)) + '）</span></div><p class="qtext">' + esc(S.question(q.p)) + '</p>' +
+  var h = (isPr ? '<p class="pmode">練習モード（' + (idx + 1) + ' / ' + ip.qs.length + '問）：' + esc(PRACTICE_NOTE) + '</p>' : '') +
+    '<div class="card"><div class="skill">' + esc(S.name) + '<span class="lvl">（' + esc(levelName(lv)) + '）</span></div><p class="qtext">' + esc(S.question(q.p)) + '</p>' +
     (lv === 'intro' ? '<p class="gloss">ことば：' + esc(glossText(S, q.p)) + '</p>' : '') +
     '<p class="note">' + esc(S.note) + '直感で選んでください。</p>' +
     '<button class="linkbtn" id="learnLink">この言葉の意味（学ぶ）</button>';
@@ -1142,7 +1243,7 @@ function renderQuestion() {
   if (answered) { renderReveal(q, ip.answers[idx], false); return; }
   Array.prototype.forEach.call(app.querySelectorAll('.choice'), function (b) {
     b.addEventListener('click', function () {
-      var a = answerCurrent(store, Number(b.dataset.k), today()); save();
+      var a = (isPr ? answerPractice : answerCurrent)(store, Number(b.dataset.k), today()); save();
       Array.prototype.forEach.call(app.querySelectorAll('.choice'), function (x) {
         x.disabled = true; var k = Number(x.dataset.k);
         if (k === q.correct) x.classList.add('correct'); else if (k === a.chosen) x.classList.add('wrong');
@@ -1152,18 +1253,29 @@ function renderQuestion() {
   });
 }
 function renderReveal(q, a, scroll) {
-  var S = skillById(q.skill), ip = store.inProgress, last = ip.answers.length >= ip.qs.length;
+  var S = skillById(q.skill), ip = curSet(), last = ip.answers.length >= ip.qs.length, isPr = curMode === 'practice';
   var h = a.hit ? '<p class="verdict ok">当たり</p>' : '<p class="verdict ng">外れ（' + (a.err < 0 ? '少なめ' : '多め') + 'に見積もっていました）</p>';
   h += '<p>正解：<b>' + esc(q.labels[q.correct]) + '</b>（計算すると約' + esc(fmtExact(S.unit, q.ans)) + '）</p>';
   h += chartFor(q, a.chosen);
   h += '<p class="why">' + esc(S.why(q)) + '</p>';
-  h += '<button class="btn" id="nextBtn">' + (last ? '今日の結果を見る' : '次へ') + '</button>';
+  h += '<button class="btn" id="nextBtn">' + (last ? (isPr ? '練習の結果を見る' : '今日の結果を見る') : '次へ') + '</button>';
   var el = document.getElementById('reveal'); el.innerHTML = h;
   if (scroll && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   on('nextBtn', function () {
-    if (last) { var t = today(); var rec = completeSession(store, t); evaluateWeeks(store, t); save(); renderSummary(rec); }
+    if (last && isPr) { var recP = completePractice(store); save(); renderPracticeSummary(recP); }
+    else if (last) { var t = today(); var rec = completeSession(store, t); evaluateWeeks(store, t); save(); renderSummary(rec); }
     else renderQuestion();
   });
+}
+
+/* --- 練習の結果（記録には数えない） --- */
+function renderPracticeSummary(rec) {
+  var h = '<h1>練習の結果</h1><p class="pmode">練習モード：' + esc(PRACTICE_NOTE) + '</p>' +
+    '<div class="card"><div class="stats"><div>当たり<b>' + rec.hits + ' / ' + rec.items.length + '問</b></div><div>平均のずれ<b>' + rec.errPct + '%</b></div></div>' +
+    '<p class="muted">技能ごとの「ずれ」の記録には反映しました。ずれの大きい技能ほど、次の5問で多めに出ます。</p></div>' +
+    '<button class="btn" id="morePractice">もう5問練習する</button><button class="btn sub" id="toHome">ホームへ</button>';
+  show(h);
+  on('morePractice', beginPractice); on('toHome', function () { curMode = 'main'; renderHome(); });
 }
 
 /* --- 今日の結果 --- */
@@ -1267,6 +1379,8 @@ function runDomTests() {
   T('[画面] 学ぶページ6つが描け、4つの見出しと「投資助言ではありません」の注記があり、効果の文言がない', lt.querySelectorAll('h1').length === 6 && lt.querySelectorAll('h2').length === 24 && ltxt.split('投資助言ではありません').length - 1 === 6 && lbad.length === 0, lbad.join(','));
   var lc = document.createElement('div'); lc.innerHTML = levelCardInner(today());
   T('[画面] ホームの難易度に 入門・ふつう・上級 が選べ、いつでも変えられることを書いている', lc.querySelectorAll('#levelChips .chip').length === 3 && lc.textContent.indexOf('いつでも変えられます') >= 0 && lc.textContent.indexOf('次に始める5問から') >= 0);
+  var pe = document.createElement('div'); pe.innerHTML = practiceEntryHtml(today());
+  T('[画面] 練習モードの入口に「練習は記録（連続・週の目標）には入りません」と書き、入口のボタンがある', pe.textContent.indexOf('練習は記録（連続・週の目標）には入りません') >= 0 && !!pe.querySelector('#practiceBtn'));
   return R;
 }
 
