@@ -1255,7 +1255,9 @@ function runDomTests() {
   var src = document.getElementById('logic').textContent + document.getElementById('ui').textContent;
   var net = ['fe' + 'tch(', 'XMLHttp' + 'Request', 'send' + 'Beacon', 'Web' + 'Socket', 'Event' + 'Source'].filter(function (w) { return src.indexOf(w) >= 0; });
   T('[画面] 外部へ送信する仕組み（fetch・XHR・Beacon 等）を使っていない', net.length === 0, net.join(','));
-  var body = document.body.textContent;
+  var bc = document.body.cloneNode(true);
+  [].slice.call(bc.querySelectorAll('script,style,noscript,template')).forEach(function (el) { el.parentNode.removeChild(el); });
+  var body = bc.textContent; // 画面の文言だけを測る（script のソース文面は含めない）
   var bad = ['貯まる', '儲か', '必ず増え', 'ポイント'].filter(function (w) { return body.indexOf(w) >= 0; });
   T('[画面] 効果の表示・ポイントの文言がない', bad.length === 0, bad.join(','));
   var tmp = document.createElement('div'); tmp.innerHTML = chartFor(makeQuestion('repay', mulberry32(3)), 0) + chartFor(makeQuestion('double', mulberry32(4)), 3);
