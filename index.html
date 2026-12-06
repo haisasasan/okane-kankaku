@@ -62,6 +62,7 @@
   .price { font-size:22px; font-weight:700; }
   .muted { color:var(--sub); font-size:14px; }
   .pmode { background:#fff3e0; border-left:4px solid var(--linear); border-radius:8px; padding:8px 12px; margin:0 0 10px; font-size:15px; font-weight:600; color:#7a3a10; }
+  .lvbox { border-top:1px solid var(--line); margin-top:18px; padding-top:12px; }
   .btn.danger { background:var(--ng); border-color:var(--ng); }
   .linkbtn.danger { color:var(--ng); }
   .skilltbl { width:100%; border-collapse:collapse; font-size:14px; margin-top:6px; }
@@ -769,7 +770,8 @@ function completeSession(st, today) {
    今日の5問（本編）を終えた日だけ始められ、回数の制限はない。出題は本編と同じ組み立て（planMixed＋buildQuestions、難易度は st.level）。
    技能ごとの誤差の記録（st.skills）と言葉の記録（st.vocab）は本編と同じく更新する（学習には効く）。
    練習は st.practice にだけ持ち、st.sessions には入れない。今日の5問の達成・週の目標・連続記録・誤差の推移・価格の表示条件は
-   すべて st.sessions から数えるので、練習はそれらに数えられない。本編の「1日5問」の規則（canStartToday）は変えない。 */
+   すべて st.sessions から数えるので、練習はそれらに数えられない。本編の「1日5問」の規則（canStartToday）は変えない。
+   難易度は練習の開始画面と、練習の問題と問題の間でも変えられる（setLevel・retunePractice）。 */
 function canPractice(st, today) { return doneToday(st, today); }
 function startPractice(st, today, rng) {
   if (st.practice && st.practice.date === today) return st.practice;
@@ -777,6 +779,29 @@ function startPractice(st, today, rng) {
   var lv = levelOk(st.level) ? st.level : DEFAULT_LEVEL, plan = planMixed(st, today, rng, lv);
   st.practice = { date: today, level: lv, practice: true, qs: buildQuestions(st, plan, today, rng, lv), answers: [] };
   return st.practice;
+}
+/* 練習中の難易度の変更：難易度の設定は1つ（st.level。ホームと練習で共通）。
+   今日の練習の「まだ答えていない問題」のうち難易度が設定と違うものを、同じ並び（言葉／直感・技能・問題の形・言葉）のまま
+   設定の難易度で作り直す。答えた問題（答え合わせ中の問題を含む）はそのまま。本編（st.inProgress）は作り直さない。作り直した数を返す。 */
+function retunePractice(st, today, rng) {
+  var pr = st.practice;
+  if (!pr || pr.date !== today) return 0;
+  var lv = levelOk(st.level) ? st.level : DEFAULT_LEVEL, n = 0;
+  for (var i = pr.answers.length; i < pr.qs.length; i++) {
+    var q = pr.qs[i];
+    if (q.level === lv) continue;
+    pr.qs[i] = q.kind === 'word' ? makeWordQuestion(q.word, rng, lv) : makeQuestion(q.skill, rng, lv, q.kind);
+    n++;
+  }
+  pr.level = lv;
+  return n;
+}
+/* 難易度を変える（ホーム・練習のどちらからも）：保存値を変え、今日の練習があれば次の問題から新しい難易度にする */
+function setLevel(st, lv, today, rng) {
+  if (!levelOk(lv)) return false;
+  st.level = lv;
+  retunePractice(st, today, rng);
+  return true;
 }
 function answerPractice(st, chosen, today) { return answerIn(st, st.practice, chosen, today); }
 function completePractice(st) {
@@ -1368,6 +1393,65 @@ function runTests() {
   T('練習：翌日は本編から（練習より先に今日の5問）', canStartToday(sp, '2026-12-08') && !canPractice(sp, '2026-12-08') && startPractice(sp, '2026-12-08', rngP) === null);
   T('練習：古い状態（practice の項目なし）を読んでも練習の欄が補われる', normalizeState({ sessions: [], skills: {}, weekly: {}, offer: {} }).practice === null);
 
+  /* 13b. 練習中の難易度の変更：設定は1つ（ホームと共通の保存値）。変えると次の問題から新しい難易度、出題中（答えた）問題はそのまま */
+  function badCount(b) { var s = 0; for (var k in b) s += b[k]; return s; }
+  /* 問題がその難易度の規則（範囲・余裕・正解）どおりに作られているか */
+  function qLevelOk(q, lv) {
+    if (q.level !== lv) return false;
+    if (q.kind === 'word') return qCorrectOk(q);
+    var S = skillById(q.skill), L = levelSpec(S, lv);
+    return badCount(q.kind === 'cmp' ? checkCmp(S, L, [q]).b : checkThr(S, L, [q]).b) === 0;
+  }
+  /* 境目比べ＝正解値と境目の距離（比の対数）、どっちが多い＝2つの差（比の対数） */
+  function qDist(q) { var S = skillById(q.skill); return q.kind === 'cmp' ? cmpGap(S, q.p, q.ans, q.p2, q.ans2) : Math.abs(Math.log(S.toU(q.ans, q.p) / S.toU(q.cut, q.p))); }
+  function mainDone(lv, seed) { var s = blankState(), r = mulberry32(seed); s.level = lv; startSession(s, D0, r); for (var i = 0; i < 5; i++) answerCurrent(s, i % 2, D0); completeSession(s, D0); return { st: s, rng: r }; }
+  var genLvOk = LEVEL_IDS.every(function (lv, li) {
+    var o = mainDone('normal', 700 + li); if (!setLevel(o.st, lv, D0, o.rng)) return false;
+    var pr = startPractice(o.st, D0, o.rng);
+    return !!pr && pr.level === lv && pr.qs.length === 5 && pr.qs.every(function (q) { return qLevelOk(q, lv); });
+  });
+  T('練習の難易度：練習の5問は選んでいる難易度（入門・ふつう・上級それぞれ）で作られ、範囲・余裕・正解もその難易度の規則どおり', genLvOk);
+  var os = mainDone('intro', 750), ps0 = startPractice(os.st, D0, os.rng), skel0 = JSON.stringify(qsItems(ps0.qs));
+  var nRe0 = (setLevel(os.st, 'hard', D0, os.rng), ps0.qs.filter(function (q) { return q.level === 'hard'; }).length);
+  T('練習の難易度：開始画面で変えると、まだ解いていない5問すべてが新しい難易度で作り直される（並びは同じ）', os.st.practice === ps0 && startPractice(os.st, D0, os.rng) === ps0 && ps0.level === 'hard' && nRe0 === 5 && ps0.qs.every(function (q) { return qLevelOk(q, 'hard'); }) && JSON.stringify(qsItems(ps0.qs)) === skel0);
+  /* 練習の途中（1〜4問を答えた後）で 入門→上級・上級→入門 に変える（60回） */
+  var swBad = '', dAcc = { intro: { old: 0, nw: 0, n: 0 }, hard: { old: 0, nw: 0, n: 0 } }, outIntro = 0, rebuilt = 0;
+  for (var sw = 0; sw < 60; sw++) {
+    var from = sw % 2 ? 'hard' : 'intro', to = sw % 2 ? 'intro' : 'hard', o2 = mainDone(from, 800 + sw), st2 = o2.st;
+    var pq = startPractice(st2, D0, o2.rng), k5 = 1 + (sw >> 1) % 4;
+    for (var a5 = 0; a5 < k5; a5++) answerPractice(st2, a5 % 2, D0);
+    var oldQs = JSON.parse(JSON.stringify(pq.qs)), sessSnap = JSON.stringify(st2.sessions), why = '';
+    setLevel(st2, to, D0, o2.rng);
+    if (JSON.stringify(pq.qs.slice(0, k5)) !== JSON.stringify(oldQs.slice(0, k5))) why = '答えた問題が変わった';
+    else if (JSON.stringify(qsItems(pq.qs)) !== JSON.stringify(qsItems(oldQs)) || pq.qs.some(function (q, i) { return q.kind !== oldQs[i].kind || q.word !== oldQs[i].word; })) why = '並びが変わった';
+    else if (!pq.qs.slice(k5).every(function (q) { return qLevelOk(q, to); })) why = '次の問題が新しい難易度の規則どおりでない';
+    else if (st2.level !== to || pq.level !== to) why = '設定に反映されない';
+    else if (JSON.stringify(st2.sessions) !== sessSnap || st2.inProgress !== null) why = '本編の記録が変わった';
+    if (why && !swBad) swBad = (sw + 1) + '回目：' + why;
+    for (var i5 = k5; i5 < 5; i5++) {
+      var nq = pq.qs[i5], oq = oldQs[i5]; if (nq.kind === 'word') continue;
+      rebuilt++; dAcc[to].old += qDist(oq); dAcc[to].nw += qDist(nq); dAcc[to].n++;
+      if (to === 'hard' && outsideOf(nq, levelSpec(skillById(nq.skill), 'intro').ranges)) outIntro++;
+    }
+  }
+  T('練習の難易度：途中で変えると、答えた問題（答え合わせ中を含む）はそのまま、次の問題から新しい難易度の範囲・余裕で作り直され、並び（言葉／直感・技能・形）は変わらない（60回・入門⇄上級）', swBad === '' && rebuilt > 0, swBad || ('作り直した直感 ' + rebuilt + '問'));
+  var mx = function (a, key) { return a.n ? '×' + Math.exp(a[key] / a.n).toFixed(3) : '—'; };
+  T('練習の難易度：途中で変えると、次の問題から境目の余裕・比べる差が変わる（入門→上級で近く、上級→入門で遠く）', dAcc.hard.n > 0 && dAcc.intro.n > 0 && dAcc.hard.nw < dAcc.hard.old && dAcc.intro.nw > dAcc.intro.old,
+    '入門→上級 ' + mx(dAcc.hard, 'old') + '→' + mx(dAcc.hard, 'nw') + '・上級→入門 ' + mx(dAcc.intro, 'old') + '→' + mx(dAcc.intro, 'nw'));
+  T('練習の難易度：途中で入門→上級に変えると、次の問題から入門の範囲の外の数値も出る（生成の範囲が変わる）', outIntro > 0, outIntro + '問');
+  var o3 = mainDone('intro', 960), st3 = o3.st; startPractice(st3, D0, o3.rng); answerPractice(st3, 0, D0); setLevel(st3, 'normal', D0, o3.rng);
+  var back3 = normalizeState(JSON.parse(JSON.stringify(st3)));
+  for (var a6 = st3.practice.answers.length; a6 < 5; a6++) answerPractice(st3, 0, D0);
+  completePractice(st3); var pr3 = startPractice(st3, D0, o3.rng);
+  T('練習の難易度：練習中の変更は保存値（ホームと共通の1つ）に反映され、保存して読み戻しても保たれ、次の練習・翌日の本編もその難易度', back3.level === 'normal' && back3.practice.level === 'normal' && back3.practice.qs.slice(1).every(function (q) { return q.level === 'normal'; }) &&
+    pr3.level === 'normal' && pr3.qs.every(function (q) { return q.level === 'normal'; }) && !!startSession(st3, '2026-12-08', o3.rng) && st3.inProgress.level === 'normal');
+  var o4 = mainDone('intro', 970), st4 = o4.st, pr4 = startPractice(st4, D0, o4.rng); answerPractice(st4, 0, D0);
+  var keep4 = JSON.stringify(st4);
+  T('練習の難易度：同じ難易度を選び直しても作り直さない・不正な値は受け付けない', setLevel(st4, 'intro', D0, o4.rng) && retunePractice(st4, D0, o4.rng) === 0 && !setLevel(st4, 'xx', D0, o4.rng) && JSON.stringify(st4) === keep4 && pr4 === st4.practice);
+  var s5 = blankState(), r5 = mulberry32(980); s5.level = 'intro'; startSession(s5, D0, r5); answerCurrent(s5, 0, D0);
+  var keep5 = JSON.stringify(s5.inProgress); setLevel(s5, 'hard', D0, r5);
+  T('練習の難易度：本編の5問の途中で設定が変わっても、本編の5問は作り直さない（変わるのは練習だけ）', JSON.stringify(s5.inProgress) === keep5 && s5.inProgress.level === 'intro' && s5.level === 'hard');
+
   /* 14. 記録のリセット */
   var sr = JSON.parse(JSON.stringify(sp)); sr.level = 'hard'; sr.variant = 'B'; sr.intent = { when: '昼休み', where: '家のソファ', time: '12:15' }; sr.offer.clicks = 2; sr.weekly.streak = 3;
   var srOk = sr.sessions.length > 0 && Object.keys(sr.skills).length > 0 && Object.keys(sr.vocab).length > 0;
@@ -1718,22 +1802,31 @@ function renderResetConfirm() {
   on('cancelReset', renderHome);
 }
 
-/* --- 難易度の選択（ホーム） --- */
+/* --- 難易度の選択（ホーム・練習の開始画面・練習の問題と問題の間。設定は1つ） --- */
+function levelChipsHtml(cur) {
+  return '<h2>難易度</h2><div class="chips" id="levelChips">' + LEVEL_IDS.map(function (id) { return '<button class="chip' + (id === cur ? ' sel' : '') + '" data-v="' + id + '">' + esc(LEVELS[id].name) + '</button>'; }).join('') + '</div>' +
+    '<p class="muted">' + esc(LEVELS[cur].desc) + '</p>';
+}
 function levelCardInner(t) {
   var cur = levelOk(store.level) ? store.level : DEFAULT_LEVEL;
   var ip = store.inProgress && store.inProgress.date === t ? store.inProgress : null, ipLv = ip ? (ip.level || 'normal') : null;
-  var h = '<h2>難易度</h2><div class="chips" id="levelChips">' + LEVEL_IDS.map(function (id) { return '<button class="chip' + (id === cur ? ' sel' : '') + '" data-v="' + id + '">' + esc(LEVELS[id].name) + '</button>'; }).join('') + '</div>';
-  h += '<p class="muted">' + esc(LEVELS[cur].desc) + '</p>';
+  var h = levelChipsHtml(cur);
   h += '<p class="muted">はじめは「入門」になっています。いつでも変えられます。変えた難易度は、次に始める5問から使われます。</p>';
   if (ip && ipLv !== cur) h += '<p class="why">いま途中の5問は「' + esc(levelName(ipLv)) + '」のまま続きます（作り直しません）。「' + esc(LEVELS[cur].name) + '」は次回の5問から使われます。</p>';
   return h;
 }
-function bindLevel(t) {
+function practiceLevelInner() {
+  return levelChipsHtml(levelOk(store.level) ? store.level : DEFAULT_LEVEL) +
+    '<p class="muted">練習の途中でも変えられます。変えた難易度は次の問題から使われ、ホームの難易度も同じものになります。</p>';
+}
+/* inner＝選んだ後に描き直す中身（省くとホームの難易度カード） */
+function bindLevel(t, inner) {
+  inner = inner || levelCardInner;
   Array.prototype.forEach.call(document.querySelectorAll('#levelChips .chip'), function (c) {
     c.addEventListener('click', function () {
-      if (!levelOk(c.dataset.v)) return;
-      store.level = c.dataset.v; save();
-      var card = document.getElementById('levelCard'); if (card) { card.innerHTML = levelCardInner(t); bindLevel(t); }
+      if (!setLevel(store, c.dataset.v, t, Math.random)) return;
+      save();
+      var card = document.getElementById('levelCard'); if (card) { card.innerHTML = inner(t); bindLevel(t, inner); }
     });
   });
 }
@@ -1788,9 +1881,26 @@ function beginOrResume() {
   if (!store.inProgress || store.inProgress.date !== t) { store.inProgress = null; if (!startSession(store, t, Math.random)) return renderHome(); }
   save(); renderQuestion();
 }
+/* 練習の入口：途中の練習があれば続きから、なければ開始画面（難易度を選べる） */
 function beginPractice() {
   var t = today();
+  if (store.practice && store.practice.date === t && store.practice.answers.length > 0) { curMode = 'practice'; return renderQuestion(); }
+  renderPracticeStart();
+}
+function renderPracticeStart() {
+  var t = today();
+  if (!canPractice(store, t)) return renderHome();
+  var h = '<h1>練習モード</h1><p class="pmode">' + esc(PRACTICE_NOTE) + '</p>' +
+    '<div class="card" id="levelCard">' + practiceLevelInner() + '</div>' +
+    '<button class="btn" id="startPracticeBtn">練習を始める</button><button class="btn sub" id="toHome">ホームへ</button>';
+  show(h);
+  bindLevel(t, practiceLevelInner);
+  on('startPracticeBtn', startPracticeQuestions); on('toHome', function () { curMode = 'main'; renderHome(); });
+}
+function startPracticeQuestions() {
+  var t = today();
   if (!startPractice(store, t, Math.random)) return renderHome();
+  retunePractice(store, t, Math.random);   /* 前に作ってあった練習の難易度が設定と違えば合わせる */
   curMode = 'practice'; save(); renderQuestion();
 }
 function renderQuestion() {
@@ -1852,8 +1962,11 @@ function renderReveal(q, a, scroll) {
     h += '<p class="why">' + esc(S.why(q)) + '</p>';
   }
   h += '<button class="btn" id="nextBtn">' + (last ? (isPr ? '練習の結果を見る' : '今日の結果を見る') : '次へ') + '</button>';
+  /* 練習の問題と問題の間だけ、難易度を変えられる（本編の5問の途中はホームでのみ） */
+  if (isPr && !last) h += '<div class="lvbox" id="levelCard">' + practiceLevelInner() + '</div>';
   var el = document.getElementById('reveal'); el.innerHTML = h;
   if (scroll && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (isPr && !last) bindLevel(today(), practiceLevelInner);
   on('learnLink2', function () { renderLearn(q.skill, 'q'); });
   on('nextBtn', function () {
     if (last && isPr) { var recP = completePractice(store); save(); renderPracticeSummary(recP); }
@@ -1987,6 +2100,9 @@ function runDomTests() {
   T('[画面] ホームの難易度に 入門・ふつう・上級 が選べ、いつでも変えられることを書いている', lc.querySelectorAll('#levelChips .chip').length === 3 && lc.textContent.indexOf('いつでも変えられます') >= 0 && lc.textContent.indexOf('次に始める5問から') >= 0);
   var pe = document.createElement('div'); pe.innerHTML = practiceEntryHtml(today());
   T('[画面] 練習モードの入口に「練習は記録（連続・週の目標）には入りません」と書き、入口のボタンがある', pe.textContent.indexOf('練習は記録（連続・週の目標）には入りません') >= 0 && !!pe.querySelector('#practiceBtn'));
+  var pl = document.createElement('div'); pl.innerHTML = practiceLevelInner();
+  var plSel = pl.querySelector('#levelChips .chip.sel');
+  T('[画面] 練習の開始画面・問題の間の難易度に 入門・ふつう・上級 が選べ、いまの設定が選ばれていて、次の問題から使われることを書いている', pl.querySelectorAll('#levelChips .chip').length === 3 && !!plSel && plSel.dataset.v === store.level && pl.textContent.indexOf('次の問題から') >= 0);
   return R;
 }
 
