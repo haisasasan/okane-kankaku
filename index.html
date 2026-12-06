@@ -1,0 +1,905 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="お金の計算感覚">
+<meta name="theme-color" content="#f6f7f9">
+<title>お金の計算感覚トレーニング</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#ffffff; --ink:#191919; --sub:#666666; --line:#dfe3e8; --accent:#1b64be; --actual:#257de0; --linear:#f47230; --ok:#1b7f3a; --ng:#b3261e; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; background:var(--bg); color:var(--ink); }
+  body { font-family:-apple-system, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif; font-size:17px; line-height:1.65; line-break:strict; padding-bottom:env(safe-area-inset-bottom); }
+  main { max-width:560px; margin:0 auto; padding:calc(10px + env(safe-area-inset-top)) 14px 24px; }
+  h1 { font-size:21px; margin:6px 0 2px; }
+  h2 { font-size:18px; margin:0 0 10px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; margin:12px 0; }
+  .lead { color:var(--sub); font-size:15px; margin:0 0 4px; }
+  .skill { color:var(--accent); font-size:14px; font-weight:600; margin-bottom:6px; }
+  .qtext { font-size:19px; font-weight:600; margin:0 0 6px; }
+  .note { color:var(--sub); font-size:13px; margin:0 0 12px; }
+  button { font:inherit; cursor:pointer; }
+  .btn { display:block; width:100%; min-height:56px; font-size:18px; font-weight:600; border-radius:12px; border:1px solid var(--accent); background:var(--accent); color:#fff; margin-top:12px; padding:12px; }
+  .btn.sub { background:#fff; color:var(--accent); }
+  .linkbtn { background:none; border:none; color:var(--accent); text-decoration:underline; font-size:15px; padding:10px 0; min-height:44px; }
+  .choice { display:block; width:100%; min-height:60px; font-size:19px; text-align:left; border-radius:12px; border:2px solid var(--line); background:#fff; color:var(--ink); margin:10px 0 0; padding:12px 16px; }
+  .choice:active { border-color:var(--accent); }
+  .choice.correct { border-color:var(--ok); background:#eaf6ee; }
+  .choice.wrong { border-color:var(--ng); background:#fbeceb; }
+  .choice[disabled] { cursor:default; }
+  .verdict { font-size:20px; font-weight:700; margin:14px 0 4px; }
+  .verdict.ok { color:var(--ok); } .verdict.ng { color:var(--ng); }
+  .why { background:#f1f5fb; border-left:4px solid var(--accent); border-radius:8px; padding:10px 12px; margin:10px 0 0; font-size:16px; }
+  svg.chart { width:100%; height:auto; display:block; margin-top:10px; }
+  .legend { display:flex; flex-wrap:wrap; gap:4px 14px; font-size:13px; color:var(--sub); margin-top:4px; }
+  .legend i { display:inline-block; width:22px; height:0; border-top:3px solid; vertical-align:middle; margin-right:5px; }
+  .legend i.l { border-top-style:dashed; } .legend i.b { border-top-style:dotted; }
+  .week { display:flex; gap:6px; margin:8px 0; }
+  .week span { flex:1; text-align:center; font-size:12px; color:var(--sub); }
+  .week b { display:block; height:26px; border-radius:7px; border:1px solid var(--line); background:#fff; margin-bottom:2px; }
+  .week b.on { background:var(--actual); border-color:var(--actual); }
+  .week b.today { outline:2px solid var(--ink); outline-offset:1px; }
+  .stats { display:flex; gap:10px; flex-wrap:wrap; font-size:15px; }
+  .stats div { flex:1; min-width:90px; background:var(--bg); border-radius:10px; padding:8px 10px; }
+  .stats b { display:block; font-size:20px; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; margin:6px 0 4px; }
+  .chip { min-height:46px; padding:8px 14px; border-radius:23px; border:2px solid var(--line); background:#fff; font-size:16px; color:var(--ink); }
+  .chip.sel { border-color:var(--accent); background:#eaf2fc; font-weight:600; }
+  label.f { display:block; font-weight:600; margin:14px 0 2px; }
+  input[type=text], input[type=time] { font:inherit; font-size:17px; width:100%; min-height:48px; padding:8px 12px; border:1px solid var(--line); border-radius:10px; background:#fff; color:var(--ink); }
+  .plan { font-size:18px; font-weight:600; background:#eaf2fc; border-radius:10px; padding:12px; }
+  .offer { border:2px solid var(--accent); }
+  .price { font-size:22px; font-weight:700; }
+  .muted { color:var(--sub); font-size:14px; }
+  .skilltbl { width:100%; border-collapse:collapse; font-size:14px; margin-top:6px; }
+  .skilltbl td { padding:5px 2px; border-top:1px solid var(--line); }
+  .skilltbl td.r { text-align:right; white-space:nowrap; }
+  footer { max-width:560px; margin:0 auto; padding:4px 16px 28px; color:var(--sub); font-size:13px; }
+  footer p { margin:4px 0; }
+  .disc { font-weight:600; color:#444; }
+  #testSection { display:none; }
+  .tp { color:var(--ok); font-size:13px; font-family:ui-monospace, Menlo, monospace; }
+  .tf { color:var(--ng); font-size:13px; font-weight:700; font-family:ui-monospace, Menlo, monospace; }
+</style>
+</head>
+<body>
+<main>
+  <div id="app"></div>
+  <section class="card" id="testSection">
+    <h2>自己テスト</h2>
+    <div id="testSummary"></div>
+    <div id="testOut"></div>
+  </section>
+</main>
+<footer>
+  <p class="disc">一般的な計算の練習で、投資助言ではありません。</p>
+  <p>計算は単純化したモデルです（税・端数・実際の契約の細部は含みません）。記録はこの端末の中だけに保存され、外部には送信しません。</p>
+</footer>
+
+<script id="logic">
+/* ===== ロジック（DOM を使わない。node でもこのブロックだけで動く） ===== */
+'use strict';
+var APP_KEY = 'okane-kankaku-v1';
+var DAILY_QUESTIONS = 5;
+var MARGIN_U = Math.log(1.05);   /* 正解値と区切りの最小距離（比） */
+var INTERVALS = [1, 3, 7, 14, 21];
+var TICKET_MAX = 2;
+var PRICES = { A: { kind: '買い切り', price: '¥980' }, B: { kind: '年額', price: '¥1,800' } };
+
+/* --- 乱数 --- */
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function randInt(rng, a, b) { return a + Math.floor(rng() * (b - a + 1)); }
+function pick(rng, arr) { return arr[Math.floor(rng() * arr.length)]; }
+function halfStep(rng, a, b) { return randInt(rng, a * 2, b * 2) / 2; }
+function shuffle(arr, rng) { for (var i = arr.length - 1; i > 0; i--) { var j = Math.floor(rng() * (i + 1)); var t = arr[i]; arr[i] = arr[j]; arr[j] = t; } return arr; }
+
+/* --- 計算（正解の元） --- */
+function compoundMultiple(rPct, n) { return Math.pow(1 + rPct / 100, n); }
+function doublingYears(rPct) { return Math.log(2) / Math.log(1 + rPct / 100); }
+function realValue(P, iPct, n) { return P / Math.pow(1 + iPct / 100, n); }
+function feeGap(P, gPct, f1Pct, f2Pct, n) { return P * (Math.pow(1 + (gPct - f1Pct) / 100, n) - Math.pow(1 + (gPct - f2Pct) / 100, n)); }
+function savingFV(m, rPct, n) { var i = rPct / 100 / 12, N = 12 * n; return m * (Math.pow(1 + i, N) - 1) / i; }
+/* 元利定額返済：毎月、残高に月利（年利÷12）をかけてから返済。最後の月は残りを全額。 */
+function repaySchedule(Byen, aPct, pYen) {
+  var i = aPct / 100 / 12, bal = Byen, total = 0, months = 0;
+  while (bal > 0) {
+    bal = bal * (1 + i); months++;
+    if (bal <= pYen) { total += bal; bal = 0; } else { total += pYen; bal -= pYen; }
+    if (bal < 1e-6) bal = 0;
+    if (months > 1200) return null;
+  }
+  return { total: total, months: months };
+}
+
+/* --- 表示用の数の形 --- */
+function cleanNum(x) { return Number(x.toFixed(6)); }
+function trimNum(v) { return String(Number(v.toFixed(2))); }
+function commasStr(s) { var p = String(s).split('.'); p[0] = p[0].replace(/\B(?=(\d{3})+(?!\d))/g, ','); return p.join('.'); }
+function fmtManNum(v) {
+  if (v >= 10000) { var oku = Math.floor(v / 10000); var rest = cleanNum(v - oku * 10000); return oku + '億' + (rest > 0 ? commasStr(trimNum(rest)) + '万' : '') + '円'; }
+  return commasStr(trimNum(v)) + '万円';
+}
+function fmtYen(y) { return (y % 10000 === 0) ? (y / 10000) + '万円' : commasStr(String(y)) + '円'; }
+function fmtCut(unit, v) { if (unit === 'x') return trimNum(v) + '倍'; if (unit === 'yr') return trimNum(v) + '年'; return fmtManNum(v); }
+function parseCut(unit, s) {
+  if (unit === 'x') return Number(s.replace(/倍$/, ''));
+  if (unit === 'yr') return Number(s.replace(/年$/, ''));
+  var m = s.match(/^(?:(\d+)億)?(?:([\d,]+(?:\.\d+)?)万)?円$/);
+  if (!m) return NaN;
+  return (m[1] ? Number(m[1]) * 10000 : 0) + (m[2] ? Number(m[2].replace(/,/g, '')) : 0);
+}
+function dispUnit(unit, v) { if (unit === 'x') return 0.01; if (unit === 'yr') return 0.1; return v < 100 ? 0.1 : 1; }
+function roundDisp(unit, v) { var u = dispUnit(unit, v); return u === 1 ? Math.round(v) : (u === 0.1 ? Number(v.toFixed(1)) : Number(v.toFixed(2))); }
+function fmtExact(unit, v) { var r = roundDisp(unit, v); if (unit === 'x') return r.toFixed(2) + '倍'; if (unit === 'yr') return r.toFixed(1) + '年'; return fmtManNum(r); }
+function fmtPct(p) { return String(p); }
+
+/* --- 6つの技能 --- */
+var SKILLS = [
+  { id: 'compound', name: '複利で何倍になるか', unit: 'x', w: 1.35, round: 'sig2',
+    ranges: { r: [1, 10], n: [5, 40] },
+    gen: function (rng) { return { r: halfStep(rng, 1, 10), n: randInt(rng, 5, 40) }; },
+    answer: function (p) { return compoundMultiple(p.r, p.n); },
+    linear: function (p) { return 1 + p.r / 100 * p.n; },
+    valid: function (p, a) { return a >= 1.5 && a <= 20; },
+    toU: function (v) { return v - 1; }, fromU: function (u) { return 1 + u; },
+    question: function (p) { return '年利' + p.r + '%で複利運用すると、' + p.n + '年後にお金は何倍になる？'; },
+    note: '毎年の利息を元本に組み入れて計算します。',
+    why: function (q) { return '直感は「毎年同じだけ増える」直線（1＋' + q.p.r + '%×' + q.p.n + '年＝' + fmtExact('x', q.lin) + '）で見積もりがち。実際は増えた分にも利息がつき、' + fmtExact('x', q.ans) + 'まで曲線で伸びます。'; }
+  },
+  { id: 'double', name: 'お金が2倍になるまでの年数', unit: 'yr', w: 1.22, round: 'int',
+    ranges: { r: [1, 12] },
+    gen: function (rng) { return { r: halfStep(rng, 1, 12) }; },
+    answer: function (p) { return doublingYears(p.r); },
+    linear: function (p) { return 100 / p.r; },
+    valid: function () { return true; },
+    toU: function (v) { return v; }, fromU: function (u) { return u; },
+    question: function (p) { return '年利' + p.r + '%で複利運用すると、お金が2倍になるのは何年後？'; },
+    note: '毎年の利息を元本に組み入れて計算します。',
+    why: function (q) { return '直感は単利の直線（100÷' + q.p.r + '＝' + fmtExact('yr', q.lin) + '）で数えがち。利息にも利息がつくので、実際は' + fmtExact('yr', q.ans) + '（72÷' + q.p.r + '≒' + trimNum(72 / q.p.r) + '年）で2倍です。'; }
+  },
+  { id: 'inflation', name: 'インフレで目減りする実質価値', unit: 'man', w: 1.3, round: 'sig2',
+    ranges: { i: [1, 5], n: [5, 40] },
+    gen: function (rng) { return { i: halfStep(rng, 1, 5), n: randInt(rng, 5, 40) }; },
+    answer: function (p) { return realValue(100, p.i, p.n); },
+    linear: function (p) { return 100 * (1 - p.i / 100 * p.n); },
+    valid: function (p, a) { return p.i * p.n <= 90 && 100 - a >= 10; },
+    toU: function (v) { return 100 - v; }, fromU: function (u) { return 100 - u; },
+    question: function (p) { return '物価が毎年' + p.i + '%ずつ上がり続けると、今の100万円は' + p.n + '年後、今のお金に直していくら分の価値になる？'; },
+    note: '物価の上がり方を毎年の複利で計算します。',
+    why: function (q) { return '直感は「毎年同じ額ずつ減る」直線（' + q.p.i + '%×' + q.p.n + '年＝' + trimNum(q.p.i * q.p.n) + '%減）で見積もりがち。実際は残った価値に対する割合で減るので、曲線になり' + fmtExact('man', q.ans) + '分が残ります。'; }
+  },
+  { id: 'fee', name: '信託報酬の差が長期で開く額', unit: 'man', w: 1.35, round: 'sig2',
+    ranges: { P: [100, 500], g: [3, 7], f1: [0.1, 0.5], f2: [1.0, 2.0], n: [10, 40] },
+    gen: function (rng) { return { P: pick(rng, [100, 200, 300, 500]), g: halfStep(rng, 3, 7), f1: pick(rng, [0.1, 0.2, 0.3, 0.5]), f2: pick(rng, [1.0, 1.5, 2.0]), n: randInt(rng, 10, 40) }; },
+    answer: function (p) { return feeGap(p.P, p.g, p.f1, p.f2, p.n); },
+    linear: function (p) { return p.P * (p.f2 - p.f1) / 100 * p.n; },
+    valid: function (p, a) { return a >= 5; },
+    toU: function (v) { return v; }, fromU: function (u) { return u; },
+    question: function (p) { return p.P + '万円を' + p.n + '年間、一括で運用します。手数料を引く前の利回りは年' + p.g + '%。信託報酬が年' + p.f1 + '%の場合と年' + p.f2 + '%の場合で、' + p.n + '年後の残高の差は？'; },
+    note: '利回りから信託報酬を引いた率で、毎年の複利で計算します。',
+    why: function (q) { return '直感は「元本×' + trimNum(q.p.f2 - q.p.f1) + '%×' + q.p.n + '年＝' + fmtExact('man', q.lin) + '」の直線で見積もりがち。実際は増えた残高にも毎年かかるので、差は' + fmtExact('man', q.ans) + 'まで開きます。'; }
+  },
+  { id: 'saving', name: '毎月の積立の将来額', unit: 'man', w: 1.35, round: 'sig2',
+    ranges: { m: [1, 5], r: [1, 7], n: [5, 40] },
+    gen: function (rng) { return { m: pick(rng, [1, 2, 3, 5]), r: halfStep(rng, 1, 7), n: randInt(rng, 5, 40) }; },
+    answer: function (p) { return savingFV(p.m, p.r, p.n); },
+    linear: function (p) { return p.m * 12 * p.n * (1 + p.r / 100 * p.n / 2); },
+    valid: function (p, a) { var pr = p.m * 12 * p.n; return (a - pr) / pr >= 0.15; },
+    toU: function (v, p) { return v - p.m * 12 * p.n; }, fromU: function (u, p) { return p.m * 12 * p.n + u; },
+    question: function (p) { return '毎月' + p.m + '万円を年利' + p.r + '%で' + p.n + '年間積み立てると、' + p.n + '年後の残高は？'; },
+    note: '毎月末に積み立て、月ごとの複利（年利÷12）で計算します。',
+    why: function (q) { return '直感は元本' + fmtManNum(q.p.m * 12 * q.p.n) + 'に単利を足す直線（' + fmtExact('man', q.lin) + '）で見積もりがち。実際は利息が利息を生み、後半ほど伸びて' + fmtExact('man', q.ans) + 'になります。'; }
+  },
+  { id: 'repay', name: 'リボ払い・ローンの総支払額', unit: 'man', w: 1.3, round: 'sig2',
+    ranges: { a: [3, 18], B: [10, 300], p: [5000, 50000] },
+    gen: function (rng) {
+      if (rng() < 0.5) return { kind: 'リボ払い', a: pick(rng, [12, 15, 18]), B: pick(rng, [10, 20, 30, 50, 80, 100]), p: pick(rng, [5000, 10000, 15000, 20000, 30000]) };
+      return { kind: 'ローン', a: halfStep(rng, 3, 9), B: pick(rng, [50, 100, 150, 200, 300]), p: pick(rng, [20000, 30000, 40000, 50000]) };
+    },
+    answer: function (p) { var s = repaySchedule(p.B * 10000, p.a, p.p); return s ? s.total / 10000 : NaN; },
+    linear: function (p) { var Y = p.B * 10000, M = Y / p.p; return (Y + Y / 2 * p.a / 100 * M / 12) / 10000; },
+    valid: function (p, a) { var s = repaySchedule(p.B * 10000, p.a, p.p); return !!s && p.p >= 1.5 * p.B * 10000 * p.a / 1200 && s.months <= 360 && (a - p.B) / p.B >= 0.10; },
+    toU: function (v, p) { return v - p.B; }, fromU: function (u, p) { return p.B + u; },
+    question: function (p) { return p.kind + 'の残高' + p.B + '万円を、年利' + p.a + '%・毎月' + fmtYen(p.p) + 'の定額返済で返します。返し終わるまでの支払総額は？'; },
+    note: '利息は毎月「残高×年利÷12」で計算します。',
+    why: function (q) { var s = repaySchedule(q.p.B * 10000, q.p.a, q.p.p); return '直感は「' + q.p.B + '万円÷' + fmtYen(q.p.p) + '＝' + trimNum(q.p.B * 10000 / q.p.p) + 'か月で返せる」と直線で考えがち。実際は返済の一部が利息に消えて元金の減りが遅く、' + s.months + 'か月・総額' + fmtExact('man', q.ans) + 'かかります。'; }
+  }
+];
+var SKILL_IDS = SKILLS.map(function (s) { return s.id; });
+function skillById(id) { for (var i = 0; i < SKILLS.length; i++) if (SKILLS[i].id === id) return SKILLS[i]; return null; }
+
+/* --- 4つの範囲を作る --- */
+function bucketIndex(cuts, v) { var k = 0; for (var i = 0; i < cuts.length; i++) if (v >= cuts[i]) k++; return k; }
+function bucketBounds(cuts, k) { return [k === 0 ? null : cuts[k - 1], k === 3 ? null : cuts[k]]; }
+function bucketLabel(unit, cuts, k) {
+  if (k === 0) return fmtCut(unit, cuts[0]) + '未満';
+  if (k === 3) return fmtCut(unit, cuts[2]) + '以上';
+  return fmtCut(unit, cuts[k - 1]) + '〜' + fmtCut(unit, cuts[k]);
+}
+function roundU(S, u) { return S.round === 'int' ? Math.round(u) : Number(u.toPrecision(2)); }
+function cutsOk(S, p, ans, cuts) {
+  var uAns = S.toU(ans, p), unit = dispUnit(S.unit, ans);
+  for (var i = 0; i < 3; i++) {
+    var c = cuts[i];
+    if (!(c > 0) || !isFinite(c)) return false;
+    if (i > 0 && !(c > cuts[i - 1])) return false;
+    var uc = S.toU(c, p);
+    if (!(uc > 0)) return false;
+    if (Math.abs(Math.log(uAns / uc)) < MARGIN_U) return false;
+    if (Math.abs(ans - c) < 2 * unit) return false;
+  }
+  return true;
+}
+function buildBuckets(S, p, ans, rng) {
+  var uAns = S.toU(ans, p);
+  if (!(uAns > 0)) return null;
+  var k = randInt(rng, 0, 3);
+  for (var t = 0; t < 40; t++) {
+    var u0 = 0.2 + 0.6 * rng(), cuts = [];
+    for (var j = 1; j <= 3; j++) cuts.push(cleanNum(S.fromU(roundU(S, uAns * Math.pow(S.w, j - k - u0)), p)));
+    cuts.sort(function (a, b) { return a - b; });
+    if (cutsOk(S, p, ans, cuts)) return { cuts: cuts, correct: bucketIndex(cuts, ans) };
+  }
+  return null;
+}
+function makeQuestion(skillId, rng) {
+  var S = skillById(skillId);
+  for (var attempt = 0; attempt < 300; attempt++) {
+    var p = S.gen(rng), ans = S.answer(p);
+    if (!isFinite(ans) || !S.valid(p, ans)) continue;
+    var b = buildBuckets(S, p, ans, rng);
+    if (!b) continue;
+    var q = { skill: skillId, p: p, ans: ans, lin: S.linear(p), cuts: b.cuts, correct: b.correct };
+    q.labels = [0, 1, 2, 3].map(function (k) { return bucketLabel(S.unit, b.cuts, k); });
+    return q;
+  }
+  throw new Error('問題を作れませんでした: ' + skillId);
+}
+
+/* --- 直感の誤差 ---
+   当たり＝0。外れ＝選んだ範囲の近い方の端と正解値の比の対数（正＝多めに見積もった、負＝少なめ）。 */
+function intuitionErr(q, chosen) {
+  if (chosen === q.correct) return 0;
+  var b = bucketBounds(q.cuts, chosen);
+  if (b[0] !== null && q.ans < b[0]) return Math.log(b[0] / q.ans);
+  return Math.log(b[1] / q.ans);
+}
+function errPct(absErr) { return Math.round((Math.exp(Math.abs(absErr)) - 1) * 100); }
+
+/* --- 日付（端末の暦日。計算は UTC の暦で行い夏時間の影響を避ける） --- */
+function pad2(n) { return (n < 10 ? '0' : '') + n; }
+function localDateStr(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+function parseDay(s) { var a = s.split('-'); return new Date(Date.UTC(+a[0], +a[1] - 1, +a[2])); }
+function fmtDay(d) { return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate()); }
+function addDays(s, n) { var d = parseDay(s); d.setUTCDate(d.getUTCDate() + n); return fmtDay(d); }
+function daysBetween(a, b) { return Math.round((parseDay(b) - parseDay(a)) / 86400000); }
+function weekStart(s) { var d = parseDay(s); var dow = (d.getUTCDay() + 6) % 7; return addDays(s, -dow); }
+
+/* --- 技能単位の知識追跡 --- */
+function newSkillState() { return { n: 0, hits: 0, ewma: 0, pHit: 0.3, reps: 0, interval: 0, due: null, last: null, lastErr: 0 }; }
+function updateSkill(s, err, hit, today) {
+  var a = Math.abs(err), sameDay = (s.last === today);
+  s.n++; if (hit) s.hits++;
+  s.ewma = s.n === 1 ? a : 0.6 * s.ewma + 0.4 * a;
+  s.pHit = 0.6 * s.pHit + 0.4 * (hit ? 1 : 0);
+  if (hit) { if (!sameDay || s.reps === 0) s.reps++; s.interval = INTERVALS[Math.min(s.reps, INTERVALS.length) - 1]; }
+  else { s.reps = 0; s.interval = 1; }
+  s.due = addDays(today, s.interval); s.last = today; s.lastErr = err;
+  return s;
+}
+function weakness(s) { if (!s || s.n === 0) return 1; return 0.5 * (1 - s.pHit) + 0.5 * Math.min(s.ewma / Math.LN2, 1); }
+function isDue(s, today) { return !s || s.n === 0 || !s.due || s.due <= today; }
+/* 今日の5問：誤差の大きい技能を優先し、期日の来た技能を混ぜる。弱い技能は間をあけて2回。同じ技能は続けない。 */
+function planSession(skills, today, rng) {
+  var scored = SKILL_IDS.map(function (id) {
+    var s = skills[id] || newSkillState(), due = isDue(s, today);
+    return { id: id, s: s, due: due, score: weakness(s) + (due ? 1 : 0) + (s.n === 0 ? 0.5 : 0) + rng() * 0.1 };
+  });
+  /* 2回出す技能は、期日の来た技能のうち弱さが最大のものを揺らぎなしで選ぶ（同点は技能一覧の先頭側）。並べ替え用の乱数 0.1 を入れると、誤差のより大きい技能が再出題から外れるため。 */
+  var rep = null;
+  scored.forEach(function (x) { if (x.s.n > 0 && x.due && weakness(x.s) >= 0.35 && (!rep || weakness(x.s) > weakness(rep.s))) rep = x; });
+  scored.sort(function (a, b) { return b.score - a.score; });
+  if (!rep) return shuffle(scored.slice(0, 5).map(function (x) { return x.id; }), rng);
+  var others = shuffle(scored.filter(function (x) { return x !== rep; }).slice(0, 3).map(function (x) { return x.id; }), rng);
+  var pos = pick(rng, [[0, 3], [0, 4], [1, 4]]), out = [], oi = 0;
+  for (var k = 0; k < 5; k++) out.push(k === pos[0] || k === pos[1] ? rep.id : others[oi++]);
+  return out;
+}
+
+/* --- 状態 --- */
+function blankState() {
+  return { v: 1, createdAt: null, variant: null, skills: {}, sessions: [], inProgress: null, intent: null, intentSkipped: false,
+    startDate: null, weekly: { goal: 4, tickets: 1, streak: 0, lastWeek: null, used: 0 },
+    offer: { shownDates: [], clicks: 0, firstClickAt: null, lastClickAt: null } };
+}
+function normalizeState(o) {
+  var b = blankState();
+  if (!o || typeof o !== 'object') return b;
+  for (var k in b) if (!(k in o)) o[k] = b[k];
+  for (var w in b.weekly) if (!(w in o.weekly)) o.weekly[w] = b.weekly[w];
+  for (var f in b.offer) if (!(f in o.offer)) o.offer[f] = b.offer[f];
+  return o;
+}
+function assignVariant(st, rng) { if (st.variant !== 'A' && st.variant !== 'B') st.variant = rng() < 0.5 ? 'A' : 'B'; return st.variant; }
+function doneToday(st, today) { return st.sessions.some(function (s) { return s.date === today; }); }
+function canStartToday(st, today) { return !doneToday(st, today); }
+function startSession(st, today, rng) {
+  if (st.inProgress && st.inProgress.date === today) return st.inProgress;
+  if (!canStartToday(st, today)) return null;
+  var plan = planSession(st.skills, today, rng);
+  st.inProgress = { date: today, qs: plan.map(function (id) { return makeQuestion(id, rng); }), answers: [] };
+  return st.inProgress;
+}
+function answerCurrent(st, chosen, today) {
+  var ip = st.inProgress, q = ip.qs[ip.answers.length];
+  var err = intuitionErr(q, chosen), hit = chosen === q.correct;
+  ip.answers.push({ skill: q.skill, chosen: chosen, correct: q.correct, hit: hit, err: err });
+  if (!st.skills[q.skill]) st.skills[q.skill] = newSkillState();
+  updateSkill(st.skills[q.skill], err, hit, today);
+  return ip.answers[ip.answers.length - 1];
+}
+function completeSession(st, today) {
+  var ans = st.inProgress.answers, sum = 0, hits = 0;
+  ans.forEach(function (a) { sum += Math.abs(a.err); if (a.hit) hits++; });
+  var rec = { date: today, items: ans, meanErr: sum / ans.length, errPct: errPct(sum / ans.length), hits: hits };
+  st.sessions.push(rec);
+  st.inProgress = null;
+  if (!st.startDate) { st.startDate = today; st.weekly.lastWeek = weekStart(today); }
+  return rec;
+}
+
+/* --- 週の目標と休み券 --- */
+function countDays(sessions, from, to) { var seen = {}; sessions.forEach(function (s) { if (s.date >= from && s.date < to) seen[s.date] = 1; }); return Object.keys(seen).length; }
+function evaluateWeeks(st, today) {
+  var w = st.weekly; if (!w.lastWeek) return;
+  var cur = weekStart(today), guard = 0;
+  while (w.lastWeek < cur && guard++ < 1000) {
+    var ws = w.lastWeek, we = addDays(ws, 7), days = countDays(st.sessions, ws, we), goal = w.goal;
+    if (st.startDate && st.startDate > ws) goal = Math.min(goal, daysBetween(st.startDate, we));
+    var short = Math.max(0, goal - days);
+    if (short === 0) { w.streak++; w.tickets = Math.min(TICKET_MAX, w.tickets + 1); }
+    else if (short <= w.tickets) { w.tickets -= short; w.used += short; w.streak++; }
+    else w.streak = 0;
+    w.lastWeek = we;
+  }
+}
+function weekView(st, today) {
+  var ws = weekStart(today), days = [];
+  for (var i = 0; i < 7; i++) { var d = addDays(ws, i); days.push({ date: d, on: st.sessions.some(function (s) { return s.date === d; }), today: d === today }); }
+  var goal = st.weekly.goal;
+  if (st.startDate && st.startDate > ws) goal = Math.min(goal, daysBetween(st.startDate, addDays(ws, 7)));
+  return { days: days, count: countDays(st.sessions, ws, addDays(ws, 7)), goal: goal };
+}
+
+/* --- 価格の試し --- */
+function offerEligible(st) { return st.sessions.length >= 3; }
+function recordOfferShown(st, today) { if (st.offer.shownDates.indexOf(today) < 0) st.offer.shownDates.push(today); }
+function recordOfferClick(st, nowIso) { st.offer.clicks++; if (!st.offer.firstClickAt) st.offer.firstClickAt = nowIso; st.offer.lastClickAt = nowIso; }
+
+/* --- カレンダー（.ics） --- */
+function icsEscape(s) { return String(s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n'); }
+function makeICS(intent, today, nowUtc) {
+  var t = (intent.time || '20:00').split(':');
+  var start = today.replace(/-/g, '') + 'T' + pad2(+t[0]) + pad2(+t[1]) + '00';
+  var stamp = nowUtc.getUTCFullYear() + pad2(nowUtc.getUTCMonth() + 1) + pad2(nowUtc.getUTCDate()) + 'T' + pad2(nowUtc.getUTCHours()) + pad2(nowUtc.getUTCMinutes()) + pad2(nowUtc.getUTCSeconds()) + 'Z';
+  var desc = (intent.when || '') + '・' + (intent.where || '') + 'で、今日の5問';
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//okane-kankaku//JA', 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT',
+    'UID:okane-kankaku-' + stamp + '@local', 'DTSTAMP:' + stamp, 'DTSTART:' + start, 'DURATION:PT5M', 'RRULE:FREQ=DAILY',
+    'SUMMARY:' + icsEscape('今日の5問（お金の計算感覚）'), 'DESCRIPTION:' + icsEscape(desc),
+    'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsEscape('今日の5問'), 'TRIGGER:PT0M', 'END:VALARM',
+    'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
+}
+
+/* ===== 自己テスト（?test で画面に表示。node でも runTests() で実行できる） ===== */
+/* 独立した計算（本体とは別の方法で同じ値を出す） */
+function indepAnswer(skill, p) {
+  var i, v, t;
+  if (skill === 'compound') { v = 1; for (i = 0; i < p.n; i++) v *= (1 + p.r / 100); return v; }
+  if (skill === 'double') { var lo = 0, hi = 200; for (i = 0; i < 200; i++) { t = (lo + hi) / 2; if (Math.exp(t * Math.log1p(p.r / 100)) < 2) lo = t; else hi = t; } return (lo + hi) / 2; }
+  if (skill === 'inflation') { v = 100; for (i = 0; i < p.n; i++) v /= (1 + p.i / 100); return v; }
+  if (skill === 'fee') { var a = p.P, b = p.P; for (i = 0; i < p.n; i++) { a *= 1 + (p.g - p.f1) / 100; b *= 1 + (p.g - p.f2) / 100; } return a - b; }
+  if (skill === 'saving') { v = 0; var mi = p.r / 100 / 12; for (i = 0; i < p.n * 12; i++) v = v * (1 + mi) + p.m; return v; }
+  if (skill === 'repay') {
+    var Y = p.B * 10000, r = p.a / 1200, Nst = -Math.log(1 - Y * r / p.p) / Math.log(1 + r), K = Math.floor(Nst);
+    var balK = Y * Math.pow(1 + r, K) - p.p * (Math.pow(1 + r, K) - 1) / r;
+    return (p.p * K + Math.max(0, balK) * (1 + r)) / 10000;
+  }
+  return NaN;
+}
+function runTests() {
+  var R = [];
+  function T(name, pass, detail) { R.push({ name: name, pass: !!pass, detail: detail || '' }); }
+  function near(a, b, rel) { return Math.abs(a - b) <= rel * Math.max(1, Math.abs(b)); }
+
+  /* 1. 既知の値（教科書的な手計算の値） */
+  T('複利 年5%×10年＝1.62889倍', near(compoundMultiple(5, 10), 1.628894627, 1e-9));
+  T('複利 年5%×14年≒1.98倍（72の法則の目安と整合）', near(compoundMultiple(5, 14), 1.979931599, 1e-9));
+  T('2倍の年数 年6%＝11.896年', near(doublingYears(6), 11.89566105, 1e-8));
+  T('2倍の年数 年1%＝69.66年', near(doublingYears(1), 69.66071689, 1e-8));
+  T('インフレ 年2%×10年 100万円→82.03万円', near(realValue(100, 2, 10), 82.03482998, 1e-8));
+  T('信託報酬差 100万円・年5%・0.1%と1.5%・30年', near(feeGap(100, 5, 0.1, 1.5, 30), 100 * (Math.pow(1.049, 30) - Math.pow(1.035, 30)), 1e-12) && near(feeGap(100, 5, 0.1, 1.5, 30), 139.25, 1e-3));
+  T('積立 月1万円・年3%・10年＝139.74万円', near(savingFV(1, 3, 10), 139.7414, 1e-5));
+  var rs = repaySchedule(100000, 12, 10000);
+  T('返済 10万円・年12%・月1万円＝11か月・105,898円', rs && rs.months === 11 && near(rs.total, 105898.48, 1e-6), rs ? rs.months + 'か月 ' + rs.total.toFixed(2) + '円' : 'null');
+
+  /* 2. 技能ごと：多数の生成問題を独立計算で確かめる */
+  var N = 3000;
+  SKILLS.forEach(function (S) {
+    var rng = mulberry32(12345 + S.id.length * 7919);
+    var qs = [], genErr = null;
+    try { for (var i = 0; i < N; i++) qs.push(makeQuestion(S.id, rng)); } catch (e) { genErr = e.message; }
+    T('[' + S.name + '] ' + N + '問を生成できる', !genErr && qs.length === N, genErr || '');
+    var bad = { val: 0, one: 0, order: 0, margin: 0, label: 0, range: 0, disp: 0, fin: 0 }, pos = [0, 0, 0, 0], linDiff = 0, ex = '';
+    qs.forEach(function (q) {
+      var ind = indepAnswer(S.id, q.p);
+      if (!isFinite(q.ans) || !(q.ans > 0)) bad.fin++;
+      if (!near(q.ans, ind, 1e-7)) { bad.val++; if (!ex) ex = JSON.stringify(q.p) + ' 本体' + q.ans + ' 独立' + ind; }
+      var inside = 0, idx = -1;
+      for (var k = 0; k < 4; k++) { var bb = bucketBounds(q.cuts, k); if ((bb[0] === null || ind >= bb[0]) && (bb[1] === null || ind < bb[1])) { inside++; idx = k; } }
+      if (inside !== 1 || idx !== q.correct) bad.one++;
+      if (!(q.cuts[0] < q.cuts[1] && q.cuts[1] < q.cuts[2] && q.cuts[0] > 0 && S.toU(q.cuts[0], q.p) > 0)) bad.order++;
+      if (!cutsOk(S, q.p, ind, q.cuts)) bad.margin++;
+      /* 画面の文言が区切りの数値そのものを表していること */
+      var parts = [];
+      q.labels.forEach(function (lb) { lb.replace(/未満$|以上$/, '').split('〜').forEach(function (x) { parts.push(parseCut(S.unit, x)); }); });
+      var expect = [q.cuts[0], q.cuts[0], q.cuts[1], q.cuts[1], q.cuts[2], q.cuts[2]];
+      if (parts.length !== 6 || parts.some(function (x, j) { return !near(x, expect[j], 1e-9); })) bad.label++;
+      /* 画面に出す正解値（丸めたもの）も正解の範囲に入っていること */
+      if (bucketIndex(q.cuts, parseCut(S.unit, fmtExact(S.unit, q.ans))) !== q.correct) bad.disp++;
+      for (var key in S.ranges) { var v = q.p[key]; if (!(v >= S.ranges[key][0] && v <= S.ranges[key][1])) bad.range++; }
+      pos[q.correct]++;
+      if (bucketIndex(q.cuts, q.lin) !== q.correct) linDiff++;
+    });
+    T('[' + S.name + '] 正解値が独立した計算と一致', bad.val === 0, bad.val + '件の不一致 ' + ex);
+    T('[' + S.name + '] 正解値はちょうど1つの範囲に入り、それが正解番号', bad.one === 0, bad.one + '件');
+    T('[' + S.name + '] 区切りは正の数で昇順', bad.order === 0, bad.order + '件');
+    T('[' + S.name + '] 正解値と区切りの間に5%以上の余裕', bad.margin === 0, bad.margin + '件');
+    T('[' + S.name + '] 選択肢の文言＝区切りの数値', bad.label === 0, bad.label + '件');
+    T('[' + S.name + '] 表示する正解値も正解の範囲内', bad.disp === 0, bad.disp + '件');
+    T('[' + S.name + '] 数値は現実的な範囲内・有限', bad.range === 0 && bad.fin === 0, bad.range + '/' + bad.fin + '件');
+    var pct = pos.map(function (c) { return c / N; });
+    T('[' + S.name + '] 正解の位置が偏らない（各15〜35%）', pct.every(function (x) { return x >= 0.15 && x <= 0.35; }), pct.map(function (x) { return (x * 100).toFixed(1) + '%'; }).join(' / '));
+    T('[' + S.name + '] 直線の見積もりが正解と別の範囲に入る割合（参考・50%以上）', linDiff / N >= 0.5, (linDiff / N * 100).toFixed(1) + '%');
+  });
+
+  /* 3. 誤差の計り方 */
+  var q0 = { ans: 50, cuts: [20, 40, 60], correct: 2 };
+  T('誤差：当たりは0', intuitionErr(q0, 2) === 0);
+  T('誤差：少なめに外すと負（近い端で計る）', near(intuitionErr(q0, 1), Math.log(40 / 50), 1e-12) && near(intuitionErr(q0, 0), Math.log(20 / 50), 1e-12));
+  T('誤差：多めに外すと正', near(intuitionErr(q0, 3), Math.log(60 / 50), 1e-12));
+  T('誤差の％表示 ln(1.25)→25%', errPct(Math.log(1.25)) === 25 && errPct(-Math.log(1.25)) === 25);
+
+  /* 4. 日付 */
+  T('日付：月またぎ・年またぎ・うるう年', addDays('2026-12-31', 1) === '2027-01-01' && addDays('2028-02-28', 1) === '2028-02-29' && addDays('2027-03-01', -1) === '2027-02-28');
+  T('日付：週の始まりは月曜', weekStart('2026-12-06') === '2026-11-30' && weekStart('2026-12-07') === '2026-12-07' && weekStart('2027-01-03') === '2026-12-28');
+
+  /* 5. 出題の仕組み */
+  var rngS = mulberry32(777);
+  var first = planSession({}, '2026-12-06', rngS), uniq = {};
+  first.forEach(function (id) { uniq[id] = 1; });
+  T('初回の5問は5つの別々の技能', first.length === 5 && Object.keys(uniq).length === 5, first.join(','));
+  var okAdj = true, okMax = true, okWeak = true, okLen = true, okSpace = true;
+  for (var t = 0; t < 2000; t++) {
+    var sk = {}, today = '2026-12-20', weakest = null, wv = -1;
+    SKILL_IDS.forEach(function (id) {
+      var s = newSkillState(); var n = randInt(rngS, 0, 8);
+      for (var j = 0; j < n; j++) { var hit = rngS() < 0.5; updateSkill(s, hit ? 0 : (rngS() - 0.5) * 1.5, hit, addDays('2026-12-01', j)); }
+      if (rngS() < 0.5) s.due = addDays(today, -1);
+      sk[id] = s;
+    });
+    var plan = planSession(sk, today, rngS), cnt = {};
+    if (plan.length !== 5) okLen = false;
+    plan.forEach(function (id, i) { cnt[id] = (cnt[id] || 0) + 1; if (i > 0 && plan[i - 1] === id) okAdj = false; });
+    Object.keys(cnt).forEach(function (id) { if (cnt[id] > 2) okMax = false; if (cnt[id] === 2) { var a = plan.indexOf(id), b = plan.lastIndexOf(id); if (b - a < 3) okSpace = false; } });
+    SKILL_IDS.forEach(function (id) { var s = sk[id]; if (s.n > 0 && isDue(s, today) && weakness(s) > wv) { wv = weakness(s); weakest = id; } });
+    if (weakest && wv >= 0.35 && cnt[weakest] !== 2) okWeak = false;
+  }
+  T('毎回ちょうど5問', okLen);
+  T('同じ技能は続けて出さない（混合練習）', okAdj);
+  T('1回の中で同じ技能は最大2問', okMax);
+  T('2回出す技能は間を2問以上あける', okSpace);
+  T('期日の来た最も誤差の大きい技能を2回出す', okWeak);
+  var s1 = newSkillState(), ivs = [];
+  ['2026-12-01', '2026-12-02', '2026-12-05', '2026-12-12', '2026-12-26', '2027-01-16'].forEach(function (d) { updateSkill(s1, 0, true, d); ivs.push(s1.interval); });
+  T('当たり続けると間隔が 1→3→7→14→21→21 日', ivs.join(',') === '1,3,7,14,21,21', ivs.join(','));
+  updateSkill(s1, -0.4, false, '2027-02-06');
+  T('外すと翌日に再出題', s1.due === '2027-02-07' && s1.reps === 0);
+  T('外した技能は当てた技能より弱いと判定', weakness(s1) > weakness((function () { var s = newSkillState(); updateSkill(s, 0, true, '2026-12-01'); updateSkill(s, 0, true, '2026-12-02'); return s; })()));
+
+  /* 6. 1日の上限と保存の流れ */
+  var st = blankState(), rngF = mulberry32(99);
+  startSession(st, '2026-12-06', rngF);
+  T('開始すると5問が用意される', st.inProgress && st.inProgress.qs.length === 5);
+  var keep = JSON.stringify(st.inProgress.qs);
+  startSession(st, '2026-12-06', rngF);
+  T('途中で開き直しても問題は作り直さない', JSON.stringify(st.inProgress.qs) === keep);
+  for (var a = 0; a < 5; a++) answerCurrent(st, a % 4, '2026-12-06');
+  completeSession(st, '2026-12-06');
+  T('5問終えたら同じ日はもう始められない', !canStartToday(st, '2026-12-06') && startSession(st, '2026-12-06', rngF) === null);
+  T('翌日は始められる', canStartToday(st, '2026-12-07'));
+  T('JSON にして戻しても状態が保たれる', JSON.stringify(normalizeState(JSON.parse(JSON.stringify(st)))) === JSON.stringify(st));
+
+  /* 7. 価格の試し */
+  var sv = blankState(); var v1 = assignVariant(sv, mulberry32(5)); var v2 = assignVariant(sv, mulberry32(6)); var v3 = assignVariant(sv, mulberry32(7));
+  T('価格の割り当ては一度決めたら変わらない', v1 === v2 && v2 === v3 && (v1 === 'A' || v1 === 'B'));
+  var nA = 0, rngV = mulberry32(2024);
+  for (var t2 = 0; t2 < 10000; t2++) if (assignVariant(blankState(), rngV) === 'A') nA++;
+  T('A と B はほぼ半々に割り当てられる（48〜52%）', nA >= 4800 && nA <= 5200, 'A=' + (nA / 100).toFixed(1) + '%');
+  T('価格は A＝買い切り¥980／B＝年額¥1,800', PRICES.A.kind === '買い切り' && PRICES.A.price === '¥980' && PRICES.B.kind === '年額' && PRICES.B.price === '¥1,800');
+  var so = blankState(); so.sessions = [{ date: '2026-12-01' }, { date: '2026-12-02' }];
+  var before3 = offerEligible(so); so.sessions.push({ date: '2026-12-03' });
+  T('「続きを解放」は3回目の利用の後から出る', !before3 && offerEligible(so));
+  recordOfferShown(so, '2026-12-03'); recordOfferShown(so, '2026-12-03'); recordOfferClick(so, '2026-12-03T10:00:00Z');
+  T('表示は1日1回として記録し、押したことも記録する', so.offer.shownDates.length === 1 && so.offer.clicks === 1 && so.offer.firstClickAt === '2026-12-03T10:00:00Z');
+
+  /* 8. 週の目標と休み券 */
+  function weekState(dates, goal, tickets) { var s = blankState(); s.sessions = dates.map(function (d) { return { date: d }; }); s.startDate = '2026-11-30'; s.weekly.lastWeek = '2026-11-30'; s.weekly.goal = goal; s.weekly.tickets = tickets; return s; }
+  var w1 = weekState(['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03'], 4, 1); evaluateWeeks(w1, '2026-12-07');
+  T('週の目標を達成すると連続+1・休み券+1', w1.weekly.streak === 1 && w1.weekly.tickets === 2);
+  var w2 = weekState(['2026-11-30', '2026-12-01', '2026-12-02'], 4, 1); evaluateWeeks(w2, '2026-12-07');
+  T('1日足りなくても休み券1枚で連続を守る', w2.weekly.streak === 1 && w2.weekly.tickets === 0 && w2.weekly.used === 1);
+  var w3 = weekState(['2026-11-30', '2026-12-01'], 4, 1); w3.weekly.streak = 3; evaluateWeeks(w3, '2026-12-07');
+  T('休み券が足りないと連続は0に戻る', w3.weekly.streak === 0 && w3.weekly.tickets === 1);
+  var w4 = weekState(['2026-12-05', '2026-12-06'], 4, 1); w4.startDate = '2026-12-05'; evaluateWeeks(w4, '2026-12-07');
+  T('始めた週は残りの日数に合わせて目標を下げる', w4.weekly.streak === 1);
+  var w5 = weekState(['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03'], 4, 1); evaluateWeeks(w5, '2026-12-28');
+  T('何週も空いたら休み券を使い切って連続は0', w5.weekly.streak === 0 && w5.weekly.lastWeek === '2026-12-28');
+
+  /* 9. カレンダー */
+  var ics = makeICS({ when: '夕食のあと', where: '家のソファ', time: '20:30' }, '2026-12-06', new Date(Date.UTC(2026, 11, 6, 1, 2, 3)));
+  T('.ics：毎日繰り返す予定を選んだ時刻で作る', ics.indexOf('BEGIN:VCALENDAR\r\n') === 0 && ics.indexOf('DTSTART:20261206T203000\r\n') > 0 && ics.indexOf('RRULE:FREQ=DAILY\r\n') > 0 && ics.indexOf('DTSTAMP:20261206T010203Z') > 0 && /END:VCALENDAR\r\n$/.test(ics));
+
+  /* 10. 再現性 */
+  var qa = makeQuestion('saving', mulberry32(42)), qb = makeQuestion('saving', mulberry32(42));
+  T('同じ種なら同じ問題（テストの再現性）', JSON.stringify(qa) === JSON.stringify(qb));
+  return R;
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { runTests: runTests, makeQuestion: makeQuestion, SKILLS: SKILLS, mulberry32: mulberry32 };
+  if (typeof require !== 'undefined' && require.main === module) {
+    var res = runTests(), nf = 0;
+    res.forEach(function (r) { if (!r.pass) nf++; console.log((r.pass ? 'PASS' : 'FAIL') + ': ' + r.name + (r.detail ? '  (' + r.detail + ')' : '')); });
+    console.log('\n' + (res.length - nf) + '/' + res.length + ' PASS');
+    process.exitCode = nf ? 1 : 0;
+  }
+}
+</script>
+
+<script id="ui">
+'use strict';
+/* ===== 画面 ===== */
+var store = null, memOnly = false;
+function loadState() {
+  try { var raw = localStorage.getItem(APP_KEY); return normalizeState(raw ? JSON.parse(raw) : null); }
+  catch (e) { memOnly = true; return blankState(); }
+}
+function save() { if (memOnly) return; try { localStorage.setItem(APP_KEY, JSON.stringify(store)); } catch (e) { memOnly = true; } }
+function today() { return localDateStr(new Date()); }
+function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+var app = document.getElementById('app');
+function show(html) { app.innerHTML = html; window.scrollTo(0, 0); }
+function on(id, fn) { var el = document.getElementById(id); if (el) el.addEventListener('click', fn); }
+
+/* --- 図（inline SVG） --- */
+function niceStep(range, n) { var raw = range / n, mag = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / mag; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * mag; }
+function ticks(a, b, n) { var st = niceStep(b - a, n), out = []; for (var v = Math.ceil(a / st) * st; v <= b + 1e-9; v += st) out.push(cleanNum(v)); return out; }
+function svgChart(o) {
+  var W = 340, H = 220, L = 52, R = 16, T = 14, B = 34, pw = W - L - R, ph = H - T - B;
+  function X(x) { return L + (x - o.x0) / (o.x1 - o.x0) * pw; }
+  function Y(y) { return T + ph - (y - o.y0) / (o.y1 - o.y0) * ph; }
+  var s = '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(o.aria) + '">';
+  s += '<defs><clipPath id="pc"><rect x="' + L + '" y="' + T + '" width="' + pw + '" height="' + ph + '"/></clipPath></defs>';
+  if (o.bandY) {
+    var lo = o.bandY[0] === null ? o.y0 : Math.max(o.y0, o.bandY[0]), hi = o.bandY[1] === null ? o.y1 : Math.min(o.y1, o.bandY[1]);
+    if (hi > lo) s += '<rect x="' + L + '" y="' + Y(hi) + '" width="' + pw + '" height="' + (Y(lo) - Y(hi)) + '" fill="' + (o.hit ? 'rgba(27,127,58,.12)' : 'rgba(25,25,25,.08)') + '" stroke="#999" stroke-dasharray="3 3"/>' +
+      '<text x="' + (L + 6) + '" y="' + (Y(hi) + 14) + '" font-size="11" fill="#444">あなたの選択' + (o.hit ? '（当たり）' : '') + '</text>';
+  }
+  if (o.bandX) {
+    var xl = o.bandX[0] === null ? o.x0 : Math.max(o.x0, o.bandX[0]), xh = o.bandX[1] === null ? o.x1 : Math.min(o.x1, o.bandX[1]);
+    if (xh > xl) s += '<rect x="' + X(xl) + '" y="' + T + '" width="' + (X(xh) - X(xl)) + '" height="' + ph + '" fill="' + (o.hit ? 'rgba(27,127,58,.12)' : 'rgba(25,25,25,.08)') + '" stroke="#999" stroke-dasharray="3 3"/>' +
+      '<text x="' + (X(xl) + 4) + '" y="' + (T + 12) + '" font-size="11" fill="#444">あなたの選択' + (o.hit ? '（当たり）' : '') + '</text>';
+  }
+  ticks(o.y0, o.y1, 4).forEach(function (v) { s += '<line x1="' + L + '" x2="' + (L + pw) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="#e6e6e6"/><text x="' + (L - 6) + '" y="' + (Y(v) + 4) + '" font-size="11" fill="#666" text-anchor="end">' + esc(o.yFmt(v)) + '</text>'; });
+  if (!o.bars) ticks(o.x0, o.x1, 5).forEach(function (v) { s += '<text x="' + X(v) + '" y="' + (T + ph + 16) + '" font-size="11" fill="#666" text-anchor="middle">' + esc(o.xFmt(v)) + '</text>'; });
+  s += '<line x1="' + L + '" x2="' + (L + pw) + '" y1="' + (T + ph) + '" y2="' + (T + ph) + '" stroke="#999"/>';
+  if (o.xLabel) s += '<text x="' + (L + pw) + '" y="' + (H - 2) + '" font-size="11" fill="#666" text-anchor="end">' + esc(o.xLabel) + '</text>';
+  (o.hLines || []).forEach(function (h) { s += '<line x1="' + L + '" x2="' + (L + pw) + '" y1="' + Y(h.y) + '" y2="' + Y(h.y) + '" stroke="#444" stroke-width="1"/>'; });
+  (o.bars || []).forEach(function (b, i) {
+    var n = o.bars.length, slot = pw / n, bw = Math.min(56, slot * 0.55), cx = L + slot * (i + 0.5);
+    var top = Y(b.v), y0 = Y(Math.max(o.y0, 0)), r = 4;
+    s += '<path d="M' + (cx - bw / 2) + ' ' + y0 + 'V' + (top + r) + 'Q' + (cx - bw / 2) + ' ' + top + ' ' + (cx - bw / 2 + r) + ' ' + top + 'H' + (cx + bw / 2 - r) + 'Q' + (cx + bw / 2) + ' ' + top + ' ' + (cx + bw / 2) + ' ' + (top + r) + 'V' + y0 + 'Z" fill="' + b.color + '"' + (b.dash ? ' fill-opacity=".35" stroke="' + b.color + '" stroke-width="2" stroke-dasharray="5 3"' : '') + '/>';
+    s += '<text x="' + cx + '" y="' + (top - 5) + '" font-size="12" font-weight="600" fill="#191919" text-anchor="middle">' + esc(b.valLabel) + '</text>';
+    s += '<text x="' + cx + '" y="' + (T + ph + 16) + '" font-size="11" fill="#444" text-anchor="middle">' + esc(b.label) + '</text>';
+  });
+  s += '<g clip-path="url(#pc)">';
+  (o.series || []).forEach(function (se) {
+    var d = se.pts.map(function (pt, i) { return (i ? 'L' : 'M') + X(pt[0]).toFixed(1) + ' ' + Y(pt[1]).toFixed(1); }).join('');
+    s += '<path d="' + d + '" fill="none" stroke="' + se.color + '" stroke-width="' + (se.width || 2.5) + '"' + (se.dash ? ' stroke-dasharray="' + se.dash + '"' : '') + ' stroke-linecap="round"/>';
+  });
+  s += '</g>';
+  var pts = (o.points || []).map(function (p) { return { x: X(p.x), y: Y(p.y), ly: Y(p.y) + (p.dy || 0), p: p }; });
+  pts.sort(function (a, b) { return a.ly - b.ly; });
+  for (var i = 1; i < pts.length; i++) if (pts[i].ly - pts[i - 1].ly < 15) pts[i].ly = pts[i - 1].ly + 15;
+  pts.forEach(function (q) {
+    s += '<circle cx="' + q.x + '" cy="' + q.y + '" r="4.5" fill="' + q.p.color + '" stroke="#fff" stroke-width="2"/>';
+    var anchor = q.p.anchor || 'end', tx = q.x + (anchor === 'end' ? -8 : 8);
+    s += '<text x="' + tx + '" y="' + (q.ly + 4) + '" font-size="12" font-weight="600" fill="#191919" text-anchor="' + anchor + '" paint-order="stroke" stroke="#fff" stroke-width="3">' + esc(q.p.label) + '</text>';
+  });
+  return s + '</svg>';
+}
+function curve(f, x0, x1, n) { var out = []; for (var i = 0; i <= n; i++) { var x = x0 + (x1 - x0) * i / n; out.push([x, f(x)]); } return out; }
+function legend(items) { return '<div class="legend">' + items.map(function (it) { return '<span><i class="' + it[0] + '" style="border-color:' + it[1] + '"></i>' + esc(it[2]) + '</span>'; }).join('') + '</div>'; }
+function yearFmt(v) { return trimNum(v) + '年'; }
+function manAxis(v) { return v >= 10000 ? trimNum(v / 10000) + '億' : commasStr(trimNum(v)) + '万'; }
+function upper(vals) { var m = 0; vals.forEach(function (v) { if (v !== null && isFinite(v) && v > m) m = v; }); return m; }
+
+function chartFor(q, chosen) {
+  var S = skillById(q.skill), p = q.p, band = bucketBounds(q.cuts, chosen), hit = chosen === q.correct;
+  var ACT = '#257de0', LIN = '#f47230', BASE = '#8a8a8a';
+  var legLine = legend([['', ACT, '実際（複利）'], ['l', LIN, '直線の直感']]);
+  if (q.skill === 'compound') {
+    var y1 = upper([q.ans, q.lin, band[0], band[1] !== null ? band[1] : null]) * 1.1;
+    return svgChart({ aria: '複利の伸び方と直線の比較', x0: 0, x1: p.n, y0: 1, y1: y1, bandY: band, hit: hit, xFmt: yearFmt, yFmt: function (v) { return trimNum(v) + '倍'; }, xLabel: '経過年数',
+      series: [{ pts: curve(function (t) { return 1 + p.r / 100 * t; }, 0, p.n, 2), color: LIN, dash: '6 4', width: 2 }, { pts: curve(function (t) { return compoundMultiple(p.r, t); }, 0, p.n, 60), color: ACT }],
+      points: [{ x: p.n, y: q.ans, color: ACT, label: '実際 ' + fmtExact('x', q.ans) }, { x: p.n, y: q.lin, color: LIN, label: '直線 ' + fmtExact('x', q.lin) }] }) + legLine;
+  }
+  if (q.skill === 'double') {
+    var x1 = upper([q.ans, q.lin, band[0], band[1]]) * 1.12;
+    return svgChart({ aria: '2倍になるまでの年数：複利と単利の比較', x0: 0, x1: x1, y0: 1, y1: 2.3, bandX: band, hit: hit, xFmt: yearFmt, yFmt: function (v) { return trimNum(v) + '倍'; }, xLabel: '経過年数', hLines: [{ y: 2 }],
+      series: [{ pts: curve(function (t) { return 1 + p.r / 100 * t; }, 0, x1, 2), color: LIN, dash: '6 4', width: 2 }, { pts: curve(function (t) { return compoundMultiple(p.r, t); }, 0, x1, 80), color: ACT }],
+      points: [{ x: q.ans, y: 2, color: ACT, label: '実際 ' + fmtExact('yr', q.ans), dy: 16, anchor: q.ans < x1 * 0.5 ? 'start' : 'end' }, { x: q.lin, y: 2, color: LIN, label: '直線 ' + fmtExact('yr', q.lin), dy: -14, anchor: q.lin < x1 * 0.5 ? 'start' : 'end' }] }) + legLine;
+  }
+  if (q.skill === 'inflation') {
+    return svgChart({ aria: '実質価値の目減り：割合で減る曲線と直線の比較', x0: 0, x1: p.n, y0: 0, y1: 105, bandY: band, hit: hit, xFmt: yearFmt, yFmt: manAxis, xLabel: '経過年数',
+      series: [{ pts: curve(function (t) { return Math.max(0, 100 * (1 - p.i / 100 * t)); }, 0, p.n, 40), color: LIN, dash: '6 4', width: 2 }, { pts: curve(function (t) { return realValue(100, p.i, t); }, 0, p.n, 60), color: ACT }],
+      points: [{ x: p.n, y: q.ans, color: ACT, label: '実際 ' + fmtExact('man', q.ans) }, { x: p.n, y: Math.max(0, q.lin), color: LIN, label: '直線 ' + fmtExact('man', Math.max(0, q.lin)) }] }) +
+      legend([['', ACT, '実際（割合で減る）'], ['l', LIN, '直線の直感']]);
+  }
+  if (q.skill === 'fee') {
+    var yf = upper([q.ans, q.lin, band[0], band[1]]) * 1.12;
+    return svgChart({ aria: '信託報酬の差の開き方：曲線と直線の比較', x0: 0, x1: p.n, y0: 0, y1: yf, bandY: band, hit: hit, xFmt: yearFmt, yFmt: manAxis, xLabel: '経過年数',
+      series: [{ pts: curve(function (t) { return p.P * (p.f2 - p.f1) / 100 * t; }, 0, p.n, 2), color: LIN, dash: '6 4', width: 2 }, { pts: curve(function (t) { return feeGap(p.P, p.g, p.f1, p.f2, t); }, 0, p.n, 60), color: ACT }],
+      points: [{ x: p.n, y: q.ans, color: ACT, label: '差 ' + fmtExact('man', q.ans) }, { x: p.n, y: q.lin, color: LIN, label: '直線 ' + fmtExact('man', q.lin) }] }) +
+      legend([['', ACT, '実際の残高の差'], ['l', LIN, '直線の直感']]);
+  }
+  if (q.skill === 'saving') {
+    var pr = p.m * 12 * p.n, ys = upper([q.ans, q.lin, band[0], band[1]]) * 1.1;
+    return svgChart({ aria: '積立の伸び方：複利の曲線と直線の比較', x0: 0, x1: p.n, y0: 0, y1: ys, bandY: band, hit: hit, xFmt: yearFmt, yFmt: manAxis, xLabel: '経過年数',
+      series: [{ pts: curve(function (t) { return p.m * 12 * t; }, 0, p.n, 2), color: BASE, dash: '2 4', width: 2 }, { pts: curve(function (t) { return p.m * 12 * t * (1 + p.r / 100 * t / 2); }, 0, p.n, 40), color: LIN, dash: '6 4', width: 2 },
+        { pts: curve(function (t) { return savingFV(p.m, p.r, t); }, 0.0001, p.n, 60), color: ACT }],
+      points: [{ x: p.n, y: q.ans, color: ACT, label: '実際 ' + fmtExact('man', q.ans) }, { x: p.n, y: q.lin, color: LIN, label: '直線 ' + fmtExact('man', q.lin) }, { x: p.n, y: pr, color: BASE, label: '元本 ' + fmtManNum(pr) }] }) +
+      legend([['', ACT, '実際（複利）'], ['l', LIN, '直線の直感'], ['b', BASE, '積み立てた元本']]);
+  }
+  /* repay：棒グラフ */
+  var yr = upper([q.ans, q.lin, band[0], band[1]]) * 1.18;
+  return svgChart({ aria: '借りた額・直線の見積もり・実際の総支払額の比較', x0: 0, x1: 1, y0: 0, y1: yr, bandY: band, hit: hit, yFmt: manAxis, xFmt: function () { return ''; },
+    bars: [{ v: p.B, color: BASE, label: '借りた額', valLabel: fmtManNum(p.B) }, { v: q.lin, color: LIN, dash: true, label: '直線の見積もり', valLabel: fmtExact('man', q.lin) }, { v: q.ans, color: ACT, label: '実際の総支払額', valLabel: fmtExact('man', q.ans) }] });
+}
+
+function trendChart(sessions) {
+  var pts = sessions.map(function (s, i) { return [i + 1, s.errPct]; });
+  var ymax = Math.max(20, upper(pts.map(function (p) { return p[1]; }))) * 1.15;
+  var o = { aria: 'あなたの直感の誤差の推移', x0: pts.length > 1 ? 1 : 0, x1: Math.max(2, pts.length), y0: 0, y1: ymax, xFmt: function (v) { return Number.isInteger(v) ? v + '回' : ''; }, yFmt: function (v) { return trimNum(v) + '%'; }, xLabel: '利用の回数',
+    series: [{ pts: pts, color: '#257de0' }], points: [] };
+  pts.forEach(function (p, i) { if (i === 0 || i === pts.length - 1) o.points.push({ x: p[0], y: p[1], color: '#257de0', label: p[1] + '%', anchor: i === 0 && pts.length > 1 ? 'start' : 'end', dy: -12 }); else o.points.push({ x: p[0], y: p[1], color: '#257de0', label: '' }); });
+  return svgChart(o);
+}
+function trendCard() {
+  var ss = store.sessions; if (!ss.length) return '';
+  var h = '<div class="card"><h2>あなたの直感の誤差</h2><p class="muted">外れたとき、選んだ範囲が正解からどれだけずれていたか（当たりは0%）。1回ごとの平均です。</p>' + trendChart(ss);
+  if (ss.length >= 4) {
+    var avg = function (a) { var m = 0; a.forEach(function (s) { m += s.meanErr; }); return errPct(m / a.length); };
+    h += '<p>最初の3回 <b>' + avg(ss.slice(0, 3)) + '%</b> → 直近3回 <b>' + avg(ss.slice(-3)) + '%</b></p>';
+  }
+  var rows = SKILLS.filter(function (S) { return store.skills[S.id] && store.skills[S.id].n > 0; }).map(function (S) {
+    var s = store.skills[S.id]; return '<tr><td>' + esc(S.name) + '</td><td class="r">ずれ ' + errPct(s.ewma) + '%</td></tr>';
+  }).join('');
+  if (rows) h += '<table class="skilltbl">' + rows + '</table><p class="muted">技能ごとの「ずれ」は最近の答えほど重く数えています。ずれの大きい技能ほど、間をあけて多めに出ます。</p>';
+  return h + '</div>';
+}
+function weekCard(t) {
+  if (!store.startDate) return '';
+  var wv = weekView(store, t), w = store.weekly, names = ['月', '火', '水', '木', '金', '土', '日'];
+  return '<div class="card"><h2>今週の記録</h2><div class="week">' + wv.days.map(function (d, i) { return '<span><b class="' + (d.on ? 'on' : '') + (d.today ? ' today' : '') + '"></b>' + names[i] + '</span>'; }).join('') + '</div>' +
+    '<div class="stats"><div>今週<b>' + wv.count + ' / ' + wv.goal + '日</b></div><div>連続達成<b>' + w.streak + '週</b></div><div>休み券<b>' + w.tickets + '枚</b></div></div>' +
+    '<p class="muted">週の目標（' + w.goal + '日）に届けば連続達成。足りない日は休み券で埋まります。達成した週ごとに休み券が1枚増えます（最大' + TICKET_MAX + '枚）。</p></div>';
+}
+function offerCard(t) {
+  if (!offerEligible(store)) return '';
+  recordOfferShown(store, t); save();
+  var pr = PRICES[store.variant];
+  return '<div class="card offer"><h2>続き（全技能・無制限）を解放</h2><p class="price">' + esc(pr.kind) + ' ' + esc(pr.price) + '</p>' +
+    '<button class="btn" id="unlockBtn">解放する（' + esc(pr.kind + ' ' + pr.price) + '）</button><div id="unlockMsg"></div></div>';
+}
+function bindOffer() {
+  on('unlockBtn', function () {
+    recordOfferClick(store, new Date().toISOString()); save();
+    document.getElementById('unlockMsg').innerHTML = '<p class="why">準備中です。いまはお支払いできません（お金はかかっていません）。押していただいたことは、この端末の中にだけ記録しました。</p>';
+  });
+}
+
+/* --- ホーム --- */
+function renderHome() {
+  var t = today(); evaluateWeeks(store, t); save();
+  var h = '<h1>お金の計算感覚トレーニング</h1><p class="lead">直感で選んで、図で答え合わせ。1日5問です。</p>';
+  if (store.inProgress && store.inProgress.date === t) {
+    h += '<div class="card"><button class="btn" id="goBtn">続ける</button></div>';
+  } else if (canStartToday(store, t)) {
+    h += '<div class="card">' + (store.intent ? '<p class="plan">' + esc(planSentence(store.intent)) + '</p>' : '') + '<button class="btn" id="goBtn">今日の5問を始める</button></div>';
+  } else {
+    h += '<div class="card"><h2>今日の5問は終わりました</h2><p>また明日。' + (store.intent ? esc(planSentence(store.intent)) : '') + '</p>' +
+      (store.intent ? '' : '<button class="btn sub" id="intentBtn">いつ・どこでやるかを決める</button>') + '</div>';
+  }
+  h += weekCard(t) + trendCard();
+  if (!canStartToday(store, t)) h += offerCard(t);
+  if (store.intent) h += '<p><button class="linkbtn" id="intentBtn2">いつ・どこでやるかを変える</button></p>';
+  if (memOnly) h += '<p class="muted">この端末では記録を保存できないため、閉じると記録が消えます。</p>';
+  show(h);
+  on('goBtn', beginOrResume); on('intentBtn', function () { renderIntent(false); }); on('intentBtn2', function () { renderIntent(false); });
+  bindOffer();
+}
+function planSentence(it) { return it.when + (it.time ? '（' + it.time + '）' : '') + 'に、' + it.where + 'で、今日の5問をやる'; }
+
+/* --- 1問の流れ --- */
+function beginOrResume() {
+  var t = today();
+  if (!store.inProgress || store.inProgress.date !== t) { store.inProgress = null; if (!startSession(store, t, Math.random)) return renderHome(); }
+  save(); renderQuestion();
+}
+function renderQuestion() {
+  var ip = store.inProgress, idx = Math.min(ip.answers.length, ip.qs.length - 1), q = ip.qs[idx], S = skillById(q.skill);
+  var answered = ip.answers.length > idx;
+  var h = '<div class="card"><div class="skill">' + esc(S.name) + '</div><p class="qtext">' + esc(S.question(q.p)) + '</p><p class="note">' + esc(S.note) + '直感で選んでください。</p>';
+  q.labels.forEach(function (lb, k) {
+    var cls = '';
+    if (answered) { if (k === q.correct) cls = ' correct'; else if (k === ip.answers[idx].chosen) cls = ' wrong'; }
+    h += '<button class="choice' + cls + '" data-k="' + k + '"' + (answered ? ' disabled' : '') + '>' + esc(lb) + '</button>';
+  });
+  h += '<div id="reveal"></div></div>';
+  show(h);
+  if (answered) { renderReveal(q, ip.answers[idx], false); return; }
+  Array.prototype.forEach.call(app.querySelectorAll('.choice'), function (b) {
+    b.addEventListener('click', function () {
+      var a = answerCurrent(store, Number(b.dataset.k), today()); save();
+      Array.prototype.forEach.call(app.querySelectorAll('.choice'), function (x) {
+        x.disabled = true; var k = Number(x.dataset.k);
+        if (k === q.correct) x.classList.add('correct'); else if (k === a.chosen) x.classList.add('wrong');
+      });
+      renderReveal(q, a, true);
+    });
+  });
+}
+function renderReveal(q, a, scroll) {
+  var S = skillById(q.skill), ip = store.inProgress, last = ip.answers.length >= ip.qs.length;
+  var h = a.hit ? '<p class="verdict ok">当たり</p>' : '<p class="verdict ng">外れ（' + (a.err < 0 ? '少なめ' : '多め') + 'に見積もっていました）</p>';
+  h += '<p>正解：<b>' + esc(q.labels[q.correct]) + '</b>（計算すると約' + esc(fmtExact(S.unit, q.ans)) + '）</p>';
+  h += chartFor(q, a.chosen);
+  h += '<p class="why">' + esc(S.why(q)) + '</p>';
+  h += '<button class="btn" id="nextBtn">' + (last ? '今日の結果を見る' : '次へ') + '</button>';
+  var el = document.getElementById('reveal'); el.innerHTML = h;
+  if (scroll && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  on('nextBtn', function () {
+    if (last) { var t = today(); var rec = completeSession(store, t); evaluateWeeks(store, t); save(); renderSummary(rec); }
+    else renderQuestion();
+  });
+}
+
+/* --- 今日の結果 --- */
+function renderSummary(rec) {
+  var t = today(), ss = store.sessions, prev = ss.length >= 2 ? ss[ss.length - 2] : null;
+  var h = '<h1>今日の結果</h1><div class="card"><div class="stats"><div>当たり<b>' + rec.hits + ' / ' + rec.items.length + '問</b></div><div>平均のずれ<b>' + rec.errPct + '%</b></div>' +
+    (prev ? '<div>前回のずれ<b>' + prev.errPct + '%</b></div>' : '') + '</div></div>';
+  h += trendCard() + weekCard(t);
+  var needIntent = ss.length === 1 && !store.intent && !store.intentSkipped;
+  if (needIntent) h += '<button class="btn" id="toIntent">次へ</button>';
+  else { h += offerCard(t); h += '<button class="btn sub" id="toHome">終わる</button>'; }
+  show(h);
+  on('toIntent', function () { renderIntent(true); }); on('toHome', renderHome); bindOffer();
+}
+
+/* --- いつ・どこで（実行意図） --- */
+var WHEN = [['朝の通勤中', '07:30'], ['昼休み', '12:15'], ['夕食のあと', '20:00'], ['寝る前', '22:30']];
+var WHERE = ['電車・バスの中', '職場・学校の休憩中', '家のソファ', '布団の中'];
+function renderIntent(afterFirst) {
+  var cur = store.intent || {}, goal = store.weekly.goal;
+  var h = '<h1>いつ・どこでやりますか？</h1><div class="card"><p>' + (afterFirst ? '最初の5問、おつかれさまでした。' : '') + '毎日の5問を「いつ・どこで」やるか、ひとつ決めておきましょう。</p>' +
+    '<label class="f">いつ</label><div class="chips" id="whenChips">' + WHEN.map(function (w) { return '<button class="chip' + (cur.when === w[0] ? ' sel' : '') + '" data-v="' + esc(w[0]) + '" data-t="' + w[1] + '">' + esc(w[0]) + '</button>'; }).join('') + '</div>' +
+    '<input type="text" id="whenTxt" placeholder="自分で書く（例：昼食のあと）" value="' + esc(cur.when && !WHEN.some(function (w) { return w[0] === cur.when; }) ? cur.when : '') + '">' +
+    '<label class="f">時刻</label><input type="time" id="timeIn" value="' + esc(cur.time || '20:00') + '">' +
+    '<label class="f">どこで</label><div class="chips" id="whereChips">' + WHERE.map(function (w) { return '<button class="chip' + (cur.where === w ? ' sel' : '') + '" data-v="' + esc(w) + '">' + esc(w) + '</button>'; }).join('') + '</div>' +
+    '<input type="text" id="whereTxt" placeholder="自分で書く（例：駅のホーム）" value="' + esc(cur.where && WHERE.indexOf(cur.where) < 0 ? cur.where : '') + '">' +
+    '<label class="f">週の目標</label><div class="chips" id="goalChips">' + [3, 4, 5, 7].map(function (g) { return '<button class="chip' + (g === goal ? ' sel' : '') + '" data-v="' + g + '">週' + g + '日</button>'; }).join('') + '</div>' +
+    '<p id="intentErr" class="muted"></p><button class="btn" id="saveIntent">これで決める</button>' +
+    (afterFirst ? '<button class="linkbtn" id="skipIntent">あとで決める</button>' : '<button class="linkbtn" id="cancelIntent">戻る</button>') + '</div>';
+  show(h);
+  function chipGroup(id, onPick) {
+    Array.prototype.forEach.call(document.querySelectorAll('#' + id + ' .chip'), function (c) {
+      c.addEventListener('click', function () { Array.prototype.forEach.call(document.querySelectorAll('#' + id + ' .chip'), function (x) { x.classList.remove('sel'); }); c.classList.add('sel'); if (onPick) onPick(c); });
+    });
+  }
+  chipGroup('whenChips', function (c) { document.getElementById('whenTxt').value = ''; document.getElementById('timeIn').value = c.dataset.t; });
+  chipGroup('whereChips', function () { document.getElementById('whereTxt').value = ''; });
+  chipGroup('goalChips');
+  function selVal(id) { var c = document.querySelector('#' + id + ' .chip.sel'); return c ? c.dataset.v : ''; }
+  on('saveIntent', function () {
+    var when = document.getElementById('whenTxt').value.trim() || selVal('whenChips');
+    var where = document.getElementById('whereTxt').value.trim() || selVal('whereChips');
+    if (!when || !where) { document.getElementById('intentErr').textContent = '「いつ」と「どこで」を選んでください。'; return; }
+    store.intent = { when: when.slice(0, 40), where: where.slice(0, 40), time: document.getElementById('timeIn').value || '', createdAt: new Date().toISOString() };
+    var g = Number(selVal('goalChips')); if (g) store.weekly.goal = g;
+    save(); renderIntentDone();
+  });
+  on('skipIntent', function () { store.intentSkipped = true; save(); renderHome(); });
+  on('cancelIntent', renderHome);
+}
+function renderIntentDone() {
+  var h = '<h1>決めました</h1><div class="card"><p class="plan">' + esc(planSentence(store.intent)) + '</p>' +
+    '<p class="muted">選んだ時刻に毎日の予定をカレンダーに入れておけます（ファイルを書き出すだけで、どこにも送信しません）。</p>' +
+    '<button class="btn sub" id="icsBtn">カレンダーに毎日の予定を入れる</button>' +
+    '<p class="muted">iPhone の Safari では、共有ボタンから「ホーム画面に追加」すると、アプリのように開けます。</p>' +
+    '<button class="btn" id="toHome">ホームへ</button></div>';
+  show(h);
+  on('icsBtn', function () {
+    var blob = new Blob([makeICS(store.intent, today(), new Date())], { type: 'text/calendar;charset=utf-8' });
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'okane-5mon.ics';
+    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  });
+  on('toHome', renderHome);
+}
+
+/* --- ホーム画面アイコン（実行時に描いて設定。外部ファイルなし） --- */
+function setIcon() {
+  try {
+    var c = document.createElement('canvas'); c.width = c.height = 180; var g = c.getContext('2d');
+    g.fillStyle = '#1b64be'; g.fillRect(0, 0, 180, 180);
+    g.strokeStyle = '#ffffff'; g.lineWidth = 10; g.lineCap = 'round'; g.beginPath();
+    for (var i = 0; i <= 40; i++) { var x = 30 + i * 3, y = 150 - 110 * (Math.pow(1.07, i) - 1) / (Math.pow(1.07, 40) - 1); if (i) g.lineTo(x, y); else g.moveTo(x, y); }
+    g.stroke(); g.strokeStyle = '#f9b38f'; g.lineWidth = 6; g.setLineDash([12, 10]); g.beginPath(); g.moveTo(30, 150); g.lineTo(150, 95); g.stroke();
+    var url = c.toDataURL('image/png');
+    ['apple-touch-icon', 'icon'].forEach(function (rel) { var l = document.createElement('link'); l.rel = rel; l.href = url; document.head.appendChild(l); });
+    var man = { name: 'お金の計算感覚トレーニング', short_name: 'お金の計算感覚', display: 'standalone', background_color: '#f6f7f9', theme_color: '#f6f7f9', start_url: location.pathname, icons: [{ src: url, sizes: '180x180', type: 'image/png' }] };
+    var ml = document.createElement('link'); ml.rel = 'manifest'; ml.href = 'data:application/manifest+json,' + encodeURIComponent(JSON.stringify(man)); document.head.appendChild(ml);
+  } catch (e) { /* アイコンが作れなくても動作には影響しない */ }
+}
+
+/* --- 画面側のテスト（?test のときだけ） --- */
+function runDomTests() {
+  var R = [];
+  function T(name, pass, detail) { R.push({ name: name, pass: !!pass, detail: detail || '' }); }
+  var foot = document.querySelector('footer').textContent;
+  T('[画面] 「一般的な計算の練習で、投資助言ではありません」を常に表示', foot.indexOf('一般的な計算の練習で、投資助言ではありません') >= 0);
+  var ext = [].slice.call(document.querySelectorAll('script[src],link[href],img[src],iframe,audio[src],video[src]')).filter(function (el) { var u = el.getAttribute('src') || el.getAttribute('href') || ''; return /^(https?:)?\/\//i.test(u); });
+  T('[画面] 外部のファイル・フォント・CDN を読み込まない', ext.length === 0, ext.length + '件');
+  var src = document.getElementById('logic').textContent + document.getElementById('ui').textContent;
+  var net = ['fe' + 'tch(', 'XMLHttp' + 'Request', 'send' + 'Beacon', 'Web' + 'Socket', 'Event' + 'Source'].filter(function (w) { return src.indexOf(w) >= 0; });
+  T('[画面] 外部へ送信する仕組み（fetch・XHR・Beacon 等）を使っていない', net.length === 0, net.join(','));
+  var body = document.body.textContent;
+  var bad = ['貯まる', '儲か', '必ず増え', 'ポイント'].filter(function (w) { return body.indexOf(w) >= 0; });
+  T('[画面] 効果の表示・ポイントの文言がない', bad.length === 0, bad.join(','));
+  var tmp = document.createElement('div'); tmp.innerHTML = chartFor(makeQuestion('repay', mulberry32(3)), 0) + chartFor(makeQuestion('double', mulberry32(4)), 3);
+  T('[画面] 図（SVG）が描ける', tmp.querySelectorAll('svg').length === 2);
+  return R;
+}
+
+/* --- 起動 --- */
+store = loadState();
+if (!store.createdAt) store.createdAt = new Date().toISOString();
+assignVariant(store, Math.random);
+save();
+setIcon();
+if (/[?&]test\b/.test(location.search)) {
+  var res = runTests().concat(runDomTests()), nf = res.filter(function (r) { return !r.pass; }).length;
+  document.getElementById('testSection').style.display = 'block';
+  document.getElementById('testSummary').innerHTML = '<p><b class="' + (nf ? 'tf' : 'tp') + '">' + (res.length - nf) + ' / ' + res.length + ' PASS' + (nf ? '（FAIL ' + nf + '件）' : '') + '</b></p>';
+  document.getElementById('testOut').innerHTML = res.map(function (r) { return '<div class="' + (r.pass ? 'tp' : 'tf') + '">' + (r.pass ? 'PASS' : 'FAIL') + ': ' + esc(r.name) + (r.detail ? '（' + esc(r.detail) + '）' : '') + '</div>'; }).join('');
+}
+renderHome();
+</script>
+</body>
+</html>
