@@ -35,6 +35,10 @@
   .verdict { font-size:20px; font-weight:700; margin:14px 0 4px; }
   .verdict.ok { color:var(--ok); } .verdict.ng { color:var(--ng); }
   .why { background:#f1f5fb; border-left:4px solid var(--accent); border-radius:8px; padding:10px 12px; margin:10px 0 0; font-size:16px; }
+  .gloss { background:#fff8e1; border-left:4px solid #d9a21b; border-radius:8px; padding:8px 12px; margin:6px 0 8px; font-size:15px; }
+  .lvl { color:var(--sub); font-weight:400; }
+  .formula { background:var(--bg); border-radius:8px; padding:8px 12px; margin:8px 0; font-size:16px; }
+  .learn p { margin:8px 0; }
   svg.chart { width:100%; height:auto; display:block; margin-top:10px; }
   .legend { display:flex; flex-wrap:wrap; gap:4px 14px; font-size:13px; color:var(--sub); margin-top:4px; }
   .legend i { display:inline-block; width:22px; height:0; border-top:3px solid; vertical-align:middle; margin-right:5px; }
@@ -149,6 +153,14 @@ var SKILLS = [
     toU: function (v) { return v - 1; }, fromU: function (u) { return 1 + u; },
     question: function (p) { return '年利' + p.r + '%で複利運用すると、' + p.n + '年後にお金は何倍になる？'; },
     note: '毎年の利息を元本に組み入れて計算します。',
+    gloss: '複利＝増えた分にも、また利息がつく増え方。年利＝1年でつく利息の割合（5%なら100万円に5万円）。運用＝お金を預けたり投資したりして増やすこと。',
+    lv: {
+      intro: { w: 1.6, ranges: { r: [2, 8], n: [10, 30] },
+        gen: function (rng) { return { r: pick(rng, [2, 3, 4, 5, 6, 8]), n: pick(rng, [10, 15, 20, 25, 30]) }; } },
+      hard: { w: 1.2, ranges: { r: [0.5, 15], n: [3, 50] },
+        gen: function (rng) { return { r: halfStep(rng, 0.5, 15), n: randInt(rng, 3, 50) }; },
+        valid: function (p, a) { return a >= 1.5 && a <= 50; } }
+    },
     why: function (q) { return '直感は「毎年同じだけ増える」直線（1＋' + q.p.r + '%×' + q.p.n + '年＝' + fmtExact('x', q.lin) + '）で見積もりがち。実際は増えた分にも利息がつき、' + fmtExact('x', q.ans) + 'まで曲線で伸びます。'; }
   },
   { id: 'double', name: 'お金が2倍になるまでの年数', unit: 'yr', w: 1.22, round: 'int',
@@ -160,6 +172,14 @@ var SKILLS = [
     toU: function (v) { return v; }, fromU: function (u) { return u; },
     question: function (p) { return '年利' + p.r + '%で複利運用すると、お金が2倍になるのは何年後？'; },
     note: '毎年の利息を元本に組み入れて計算します。',
+    gloss: '複利＝増えた分にも、また利息がつく増え方。年利＝1年でつく利息の割合（5%なら100万円に5万円）。',
+    lv: {
+      intro: { w: 1.5, ranges: { r: [2, 10] },
+        gen: function (rng) { return { r: randInt(rng, 2, 10) }; } },
+      /* 上級は区切りを0.5年きざみにして、狭い範囲でも余裕を確保する */
+      hard: { w: 1.15, round: 'half', ranges: { r: [1, 15] },
+        gen: function (rng) { return { r: halfStep(rng, 1, 15) }; } }
+    },
     why: function (q) { return '直感は単利の直線（100÷' + q.p.r + '＝' + fmtExact('yr', q.lin) + '）で数えがち。利息にも利息がつくので、実際は' + fmtExact('yr', q.ans) + '（72÷' + q.p.r + '≒' + trimNum(72 / q.p.r) + '年）で2倍です。'; }
   },
   { id: 'inflation', name: 'インフレで目減りする実質価値', unit: 'man', w: 1.3, round: 'sig2',
@@ -171,6 +191,13 @@ var SKILLS = [
     toU: function (v) { return 100 - v; }, fromU: function (u) { return 100 - u; },
     question: function (p) { return '物価が毎年' + p.i + '%ずつ上がり続けると、今の100万円は' + p.n + '年後、今のお金に直していくら分の価値になる？'; },
     note: '物価の上がり方を毎年の複利で計算します。',
+    gloss: '物価＝ものの値段。物価が上がると、同じお金で買える量が減ります。「今のお金に直して」＝今の値段で考えると、いくら分のものが買えるか。',
+    lv: {
+      intro: { w: 1.45, ranges: { i: [1, 3], n: [5, 20] },
+        gen: function (rng) { return { i: randInt(rng, 1, 3), n: pick(rng, [5, 10, 15, 20]) }; } },
+      hard: { w: 1.18, ranges: { i: [0.5, 7], n: [3, 50] },
+        gen: function (rng) { return { i: halfStep(rng, 0.5, 7), n: randInt(rng, 3, 50) }; } }
+    },
     why: function (q) { return '直感は「毎年同じ額ずつ減る」直線（' + q.p.i + '%×' + q.p.n + '年＝' + trimNum(q.p.i * q.p.n) + '%減）で見積もりがち。実際は残った価値に対する割合で減るので、曲線になり' + fmtExact('man', q.ans) + '分が残ります。'; }
   },
   { id: 'fee', name: '信託報酬の差が長期で開く額', unit: 'man', w: 1.35, round: 'sig2',
@@ -182,6 +209,14 @@ var SKILLS = [
     toU: function (v) { return v; }, fromU: function (u) { return u; },
     question: function (p) { return p.P + '万円を' + p.n + '年間、一括で運用します。手数料を引く前の利回りは年' + p.g + '%。信託報酬が年' + p.f1 + '%の場合と年' + p.f2 + '%の場合で、' + p.n + '年後の残高の差は？'; },
     note: '利回りから信託報酬を引いた率で、毎年の複利で計算します。',
+    gloss: '信託報酬＝投資信託（多くの人のお金をまとめて運用する商品）を持っている間、残高に毎年かかる手数料。利回り＝1年で増える割合。一括＝最初にまとめて入れること。',
+    lv: {
+      intro: { w: 1.6, ranges: { P: [100, 200], g: [3, 5], f1: [0.2, 0.5], f2: [1.0, 2.0], n: [10, 20] },
+        gen: function (rng) { return { P: pick(rng, [100, 200]), g: pick(rng, [3, 4, 5]), f1: pick(rng, [0.2, 0.5]), f2: pick(rng, [1.0, 2.0]), n: pick(rng, [10, 15, 20]) }; } },
+      hard: { w: 1.2, ranges: { P: [50, 1000], g: [2, 8], f1: [0.05, 0.5], f2: [0.8, 2.5], n: [5, 50] },
+        gen: function (rng) { return { P: pick(rng, [50, 100, 150, 200, 300, 500, 800, 1000]), g: halfStep(rng, 2, 8), f1: pick(rng, [0.05, 0.1, 0.2, 0.3, 0.5]), f2: pick(rng, [0.8, 1.0, 1.2, 1.5, 2.0, 2.5]), n: randInt(rng, 5, 50) }; },
+        valid: function (p, a) { return a >= 5 && a <= 5000; } }
+    },
     why: function (q) { return '直感は「元本×' + trimNum(q.p.f2 - q.p.f1) + '%×' + q.p.n + '年＝' + fmtExact('man', q.lin) + '」の直線で見積もりがち。実際は増えた残高にも毎年かかるので、差は' + fmtExact('man', q.ans) + 'まで開きます。'; }
   },
   { id: 'saving', name: '毎月の積立の将来額', unit: 'man', w: 1.35, round: 'sig2',
@@ -193,6 +228,14 @@ var SKILLS = [
     toU: function (v, p) { return v - p.m * 12 * p.n; }, fromU: function (u, p) { return p.m * 12 * p.n + u; },
     question: function (p) { return '毎月' + p.m + '万円を年利' + p.r + '%で' + p.n + '年間積み立てると、' + p.n + '年後の残高は？'; },
     note: '毎月末に積み立て、月ごとの複利（年利÷12）で計算します。',
+    gloss: '積立＝毎月決まった額を入れていくこと。年利＝1年でつく利息の割合（ここでは毎月、年利÷12の利息がつきます）。元本＝自分で入れたお金の合計。',
+    lv: {
+      intro: { w: 1.6, ranges: { m: [1, 3], r: [2, 5], n: [10, 20] },
+        gen: function (rng) { return { m: pick(rng, [1, 2, 3]), r: pick(rng, [2, 3, 4, 5]), n: pick(rng, [10, 15, 20]) }; } },
+      hard: { w: 1.2, ranges: { m: [1, 10], r: [1, 9], n: [3, 50] },
+        gen: function (rng) { return { m: pick(rng, [1, 2, 3, 4, 5, 7, 10]), r: halfStep(rng, 1, 9), n: randInt(rng, 3, 50) }; },
+        valid: function (p, a) { var pr = p.m * 12 * p.n; return (a - pr) / pr >= 0.15 && a <= 20000; } }
+    },
     why: function (q) { return '直感は元本' + fmtManNum(q.p.m * 12 * q.p.n) + 'に単利を足す直線（' + fmtExact('man', q.lin) + '）で見積もりがち。実際は利息が利息を生み、後半ほど伸びて' + fmtExact('man', q.ans) + 'になります。'; }
   },
   { id: 'repay', name: 'リボ払い・ローンの総支払額', unit: 'man', w: 1.3, round: 'sig2',
@@ -207,11 +250,43 @@ var SKILLS = [
     toU: function (v, p) { return v - p.B; }, fromU: function (u, p) { return p.B + u; },
     question: function (p) { return p.kind + 'の残高' + p.B + '万円を、年利' + p.a + '%・毎月' + fmtYen(p.p) + 'の定額返済で返します。返し終わるまでの支払総額は？'; },
     note: '利息は毎月「残高×年利÷12」で計算します。',
+    gloss: function (p) { return (p.kind === 'リボ払い' ? 'リボ払い＝使った額にかかわらず、毎月決まった額ずつ返していく払い方。' : 'ローン＝借りたお金を、毎月少しずつ返していくこと。') + '残高＝まだ返していない額。年利＝残高に1年でかかる利息の割合。定額返済＝毎月同じ額を返すこと。'; },
+    lv: {
+      intro: { w: 1.5, ranges: { a: [4, 15], B: [10, 200], p: [10000, 30000] },
+        gen: function (rng) {
+          if (rng() < 0.5) return { kind: 'リボ払い', a: 15, B: pick(rng, [10, 20, 30, 50]), p: pick(rng, [10000, 20000]) };
+          return { kind: 'ローン', a: pick(rng, [4, 6]), B: pick(rng, [100, 200]), p: pick(rng, [20000, 30000]) };
+        } },
+      hard: { w: 1.2, ranges: { a: [2, 18], B: [10, 500], p: [5000, 100000] },
+        gen: function (rng) {
+          if (rng() < 0.5) return { kind: 'リボ払い', a: pick(rng, [12, 15, 18]), B: pick(rng, [10, 20, 30, 50, 80, 100, 150]), p: pick(rng, [5000, 8000, 10000, 15000, 20000, 30000]) };
+          return { kind: 'ローン', a: halfStep(rng, 2, 12), B: pick(rng, [50, 100, 150, 200, 300, 500]), p: pick(rng, [20000, 30000, 40000, 50000, 70000, 100000]) };
+        } }
+    },
     why: function (q) { var s = repaySchedule(q.p.B * 10000, q.p.a, q.p.p); return '直感は「' + q.p.B + '万円÷' + fmtYen(q.p.p) + '＝' + trimNum(q.p.B * 10000 / q.p.p) + 'か月で返せる」と直線で考えがち。実際は返済の一部が利息に消えて元金の減りが遅く、' + s.months + 'か月・総額' + fmtExact('man', q.ans) + 'かかります。'; }
   }
 ];
 var SKILL_IDS = SKILLS.map(function (s) { return s.id; });
 function skillById(id) { for (var i = 0; i < SKILLS.length; i++) if (SKILLS[i].id === id) return SKILLS[i]; return null; }
+function glossText(S, p) { return typeof S.gloss === 'function' ? S.gloss(p) : S.gloss; }
+
+/* --- 難易度（入門・ふつう・上級） ---
+   技能ごとに lv.intro / lv.hard で数値の範囲（ranges・gen）と範囲の幅（w）を変える。ふつう＝技能の既定値（v1 と同じ）。
+   margin は正解値と区切りの最小距離（比）。どの難易度でも MARGIN_U（5%）以上。入門は広めにとる。 */
+var LEVEL_IDS = ['intro', 'normal', 'hard'];
+var DEFAULT_LEVEL = 'intro';
+var LEVELS = {
+  intro: { name: '入門', margin: Math.log(1.08), desc: '数が小さく切りのいい問題です。答えの範囲が広めで、問題に言葉の説明がつきます。はじめての方向け。' },
+  normal: { name: 'ふつう', margin: MARGIN_U, desc: '標準の問題です。年数や金額は、ふつうの幅で出ます。' },
+  hard: { name: '上級', margin: MARGIN_U, desc: '年数・金額の幅が広く、答えの範囲が狭めです。知識のある方向け。' }
+};
+function levelOk(lv) { return LEVEL_IDS.indexOf(lv) >= 0; }
+function levelName(lv) { return LEVELS[levelOk(lv) ? lv : 'normal'].name; }
+function levelSpec(S, lv) {
+  if (!levelOk(lv)) lv = 'normal';
+  var o = (lv !== 'normal' && S.lv && S.lv[lv]) || {};
+  return { level: lv, w: o.w || S.w, ranges: o.ranges || S.ranges, gen: o.gen || S.gen, valid: o.valid || S.valid, round: o.round || S.round, margin: LEVELS[lv].margin };
+}
 
 /* --- 4つの範囲を作る --- */
 function bucketIndex(cuts, v) { var k = 0; for (var i = 0; i < cuts.length; i++) if (v >= cuts[i]) k++; return k; }
@@ -221,40 +296,42 @@ function bucketLabel(unit, cuts, k) {
   if (k === 3) return fmtCut(unit, cuts[2]) + '以上';
   return fmtCut(unit, cuts[k - 1]) + '〜' + fmtCut(unit, cuts[k]);
 }
-function roundU(S, u) { return S.round === 'int' ? Math.round(u) : Number(u.toPrecision(2)); }
-function cutsOk(S, p, ans, cuts) {
-  var uAns = S.toU(ans, p), unit = dispUnit(S.unit, ans);
+function roundU(mode, u) { if (mode === 'int') return Math.round(u); if (mode === 'half') return Math.round(u * 2) / 2; return Number(u.toPrecision(2)); }
+function cutsOk(S, p, ans, cuts, margin) {
+  var uAns = S.toU(ans, p), unit = dispUnit(S.unit, ans), MARGIN = margin === undefined ? MARGIN_U : margin;
   for (var i = 0; i < 3; i++) {
     var c = cuts[i];
     if (!(c > 0) || !isFinite(c)) return false;
     if (i > 0 && !(c > cuts[i - 1])) return false;
     var uc = S.toU(c, p);
     if (!(uc > 0)) return false;
-    if (Math.abs(Math.log(uAns / uc)) < MARGIN_U) return false;
+    if (Math.abs(Math.log(uAns / uc)) < MARGIN) return false;
     if (Math.abs(ans - c) < 2 * unit) return false;
   }
   return true;
 }
-function buildBuckets(S, p, ans, rng) {
+function buildBuckets(S, p, ans, rng, L) {
+  if (!L) L = levelSpec(S, 'normal');
   var uAns = S.toU(ans, p);
   if (!(uAns > 0)) return null;
   var k = randInt(rng, 0, 3);
   for (var t = 0; t < 40; t++) {
     var u0 = 0.2 + 0.6 * rng(), cuts = [];
-    for (var j = 1; j <= 3; j++) cuts.push(cleanNum(S.fromU(roundU(S, uAns * Math.pow(S.w, j - k - u0)), p)));
+    for (var j = 1; j <= 3; j++) cuts.push(cleanNum(S.fromU(roundU(L.round, uAns * Math.pow(L.w, j - k - u0)), p)));
     cuts.sort(function (a, b) { return a - b; });
-    if (cutsOk(S, p, ans, cuts)) return { cuts: cuts, correct: bucketIndex(cuts, ans) };
+    if (cutsOk(S, p, ans, cuts, L.margin)) return { cuts: cuts, correct: bucketIndex(cuts, ans) };
   }
   return null;
 }
-function makeQuestion(skillId, rng) {
-  var S = skillById(skillId);
+/* level を省くと「ふつう」（v1 と同じ出題） */
+function makeQuestion(skillId, rng, level) {
+  var S = skillById(skillId), L = levelSpec(S, level || 'normal');
   for (var attempt = 0; attempt < 300; attempt++) {
-    var p = S.gen(rng), ans = S.answer(p);
-    if (!isFinite(ans) || !S.valid(p, ans)) continue;
-    var b = buildBuckets(S, p, ans, rng);
+    var p = L.gen(rng), ans = S.answer(p);
+    if (!isFinite(ans) || !L.valid(p, ans)) continue;
+    var b = buildBuckets(S, p, ans, rng, L);
     if (!b) continue;
-    var q = { skill: skillId, p: p, ans: ans, lin: S.linear(p), cuts: b.cuts, correct: b.correct };
+    var q = { skill: skillId, level: L.level, p: p, ans: ans, lin: S.linear(p), cuts: b.cuts, correct: b.correct };
     q.labels = [0, 1, 2, 3].map(function (k) { return bucketLabel(S.unit, b.cuts, k); });
     return q;
   }
@@ -313,7 +390,7 @@ function planSession(skills, today, rng) {
 
 /* --- 状態 --- */
 function blankState() {
-  return { v: 1, createdAt: null, variant: null, skills: {}, sessions: [], inProgress: null, intent: null, intentSkipped: false,
+  return { v: 1, createdAt: null, variant: null, level: DEFAULT_LEVEL, skills: {}, sessions: [], inProgress: null, intent: null, intentSkipped: false,
     startDate: null, weekly: { goal: 4, tickets: 1, streak: 0, lastWeek: null, used: 0 },
     offer: { shownDates: [], clicks: 0, firstClickAt: null, lastClickAt: null } };
 }
@@ -323,6 +400,7 @@ function normalizeState(o) {
   for (var k in b) if (!(k in o)) o[k] = b[k];
   for (var w in b.weekly) if (!(w in o.weekly)) o.weekly[w] = b.weekly[w];
   for (var f in b.offer) if (!(f in o.offer)) o.offer[f] = b.offer[f];
+  if (!levelOk(o.level)) o.level = DEFAULT_LEVEL;
   return o;
 }
 function assignVariant(st, rng) { if (st.variant !== 'A' && st.variant !== 'B') st.variant = rng() < 0.5 ? 'A' : 'B'; return st.variant; }
@@ -331,8 +409,9 @@ function canStartToday(st, today) { return !doneToday(st, today); }
 function startSession(st, today, rng) {
   if (st.inProgress && st.inProgress.date === today) return st.inProgress;
   if (!canStartToday(st, today)) return null;
-  var plan = planSession(st.skills, today, rng);
-  st.inProgress = { date: today, qs: plan.map(function (id) { return makeQuestion(id, rng); }), answers: [] };
+  /* 難易度は開始の時点で決まる。進行中の5問は、あとで難易度を変えても作り直さない。 */
+  var plan = planSession(st.skills, today, rng), lv = levelOk(st.level) ? st.level : DEFAULT_LEVEL;
+  st.inProgress = { date: today, level: lv, qs: plan.map(function (id) { return makeQuestion(id, rng, lv); }), answers: [] };
   return st.inProgress;
 }
 function answerCurrent(st, chosen, today) {
@@ -394,6 +473,150 @@ function makeICS(intent, today, nowUtc) {
     'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsEscape('今日の5問'), 'TRIGGER:PT0M', 'END:VALARM',
     'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
 }
+
+/* ===== 学ぶ（参考書） =====
+   各技能1ページ：平たい説明（plain）・数字の例（ex）・直感の落とし穴（pit）・計算の考え方（calc）。
+   例の数字は ex.v にデータとして持ち、自己テストで learnCalc（出題と同じ計算関数）の結果と照合する。
+   ex.u は各数字の単位（x＝倍・yr＝年・man＝万円・mo＝か月・yen＝円）。claim は本文の言い方（「より大きい」等）が成り立つことの確認。 */
+function dec(x) { return String(cleanNum(x)); }
+function fmtL(unit, v) { if (unit === 'x') return trimNum(v) + '倍'; if (unit === 'yr') return trimNum(v) + '年'; if (unit === 'mo') return v + 'か月'; if (unit === 'yen') return commasStr(String(v)) + '円'; return fmtManNum(v); }
+function learnRound(unit, v) { return (unit === 'mo' || unit === 'yen') ? Math.round(v) : roundDisp(unit, v); }
+function learnCalc(id, p) {
+  var S = skillById(id), o = { ans: S.answer(p), lin: S.linear(p) };
+  if (id === 'double') o.r72 = 72 / p.r;
+  if (id === 'inflation') o.price = compoundMultiple(p.i, p.n);
+  if (id === 'fee') { o.hi = p.P * compoundMultiple(p.g - p.f1, p.n); o.lo = p.P * compoundMultiple(p.g - p.f2, p.n); }
+  if (id === 'saving') o.pr = p.m * 12 * p.n;
+  if (id === 'repay') {
+    var s = repaySchedule(p.B * 10000, p.a, p.p);
+    o.months = s ? s.months : NaN; o.lineMonths = p.B * 10000 / p.p; o.interest = s ? s.total / 10000 - p.B : NaN;
+    o.m1 = p.B * 10000 * (1 + p.a / 100 / 12); o.b1 = o.m1 - p.p;
+  }
+  return o;
+}
+var LEARN = {
+  compound: {
+    title: '複利（ふくり）で何倍になるか',
+    plain: [
+      '「利息（りそく）」は、お金を預けたり運用したり（投資などで増やそうとしたり）したときに増える分のことです。利子ともいいます。「年利5%」は、1年で5%（100万円なら5万円）増えるという意味です。',
+      '「複利」は、増えた分（利息）も次の年のもとのお金に入れて、そこにもまた利息がつく増え方です。反対に、最初のお金にだけ利息がつく増え方を「単利（たんり）」といいます。',
+      '複利では、毎年「前の年の残高×1.05」のように、同じ割合をかけ算していきます。そのため年数がたつほど、1年で増える額そのものが大きくなっていきます。'
+    ],
+    ex: { p: { r: 5, n: 20 }, v: { ans: 2.65, lin: 2 }, u: { ans: 'x', lin: 'x' } },
+    exText: function (p, v) { return '年利' + p.r + '%の複利で' + p.n + '年たつと、お金は約' + fmtL('x', v.ans) + 'になります（100万円なら約' + fmtManNum(Math.round(v.ans * 100)) + '）。単利（最初のお金にだけ利息がつく）なら、1＋' + p.r + '%×' + p.n + '年＝' + fmtL('x', v.lin) + 'です。'; },
+    claim: function (v) { return v.ans > v.lin; },
+    pit: [
+      '「1年で5%なら、20年で100%増えて2倍」と、毎年同じ額ずつ増える直線で考えてしまいがちです。',
+      '実際は増えた分にも利息がつくので、後になるほど伸びが速くなる曲線になります。年数が長いほど、年利が高いほど、直線とのずれは大きくなります。'
+    ],
+    calc: function (p, v) { return [
+      '何倍になるか ＝ (1＋年利) を、年数の回数だけかけ算した数。',
+      '式：(1＋r)^n　（r＝年利を小数にしたもの。5%なら0.05。n＝年数。「^n」は「n回かける」という意味）',
+      '例：(1＋' + dec(p.r / 100) + ')^' + p.n + ' ≒ ' + fmtL('x', v.ans)
+    ]; }
+  },
+  double: {
+    title: 'お金が2倍になるまでの年数（72の法則）',
+    plain: [
+      '複利（増えた分にも、また利息がつく増え方）でお金を運用したとき、2倍になるまでに何年かかるかを考えます。',
+      '年利（1年で増える割合）が高いほど、早く2倍になります。年利が半分になると、かかる年数はほぼ2倍になります。',
+      '便利な目安に「72の法則」があります。「72÷年利の数字（%）」で、2倍になるおおよその年数が出ます。'
+    ],
+    ex: { p: { r: 6 }, v: { ans: 11.9, lin: 16.7, r72: 12 }, u: { ans: 'yr', lin: 'yr', r72: 'yr' } },
+    exText: function (p, v) { return '年利' + p.r + '%の複利なら、2倍になるのは約' + fmtL('yr', v.ans) + '後です。72の法則では72÷' + p.r + '＝' + fmtL('yr', v.r72) + 'で、ほぼ同じになります。単利（最初のお金にだけ利息がつく）なら、100÷' + p.r + '＝約' + fmtL('yr', v.lin) + 'かかります。'; },
+    claim: function (v) { return v.ans < v.lin && Math.abs(v.ans - v.r72) < 0.5; },
+    pit: [
+      '「6%ずつ増えるなら、100%増えるには100÷6で約17年」と、毎年同じ額が増える直線で数えてしまいがちです。',
+      '実際は増えた分にも利息がつくので、直線で数えた年数より早く2倍に届きます。'
+    ],
+    calc: function (p, v) { return [
+      '(1＋年利) を何回かけたら2になるか。その回数が年数です。',
+      '式：(1＋r)^年数 ＝ 2 になる年数　（r＝年利を小数にしたもの）',
+      '目安（72の法則）：72 ÷ 年利の数字。例：72÷' + p.r + '＝' + fmtL('yr', v.r72) + '（正確には約' + fmtL('yr', v.ans) + '）。年利が数%〜10%ほどのときによく合う目安で、年利が低いと少しずれます。'
+    ]; }
+  },
+  inflation: {
+    title: 'インフレで目減りする実質価値',
+    plain: [
+      '「物価（ぶっか）」は、ものの値段のことです。物価が上がり続けることを「インフレ」といいます。',
+      '物価が上がると、同じ100万円で買えるものの量が減ります。お札に書かれた額は変わらなくても、買う力が小さくなるのです。これを「実質価値（じっしつかち）が目減りする」といいます。',
+      '「今のお金に直していくら分」とは、「将来の100万円で買えるものを、今の値段で買うといくらになるか」という意味です。'
+    ],
+    ex: { p: { i: 3, n: 20 }, v: { ans: 55.4, lin: 40, price: 1.81 }, u: { ans: 'man', lin: 'man', price: 'x' } },
+    exText: function (p, v) { return '物価が毎年' + p.i + '%ずつ上がると、' + p.n + '年後の値段は今の約' + fmtL('x', v.price) + 'になります。すると今の100万円は、今のお金に直して約' + fmtL('man', v.ans) + '分の価値です。直線で考えると' + p.i + '%×' + p.n + '年＝' + trimNum(p.i * p.n) + '%減って' + fmtL('man', v.lin) + 'ですが、実際の減り方はそれより小さくなります。'; },
+    claim: function (v) { return v.ans > v.lin; },
+    pit: [
+      '「毎年3%ずつ減るなら、20年で60%減る」と、毎年同じ額ずつ減る直線で考えがちです。',
+      '実際は「その時点で残っている価値」に対する割合で減るので、減る額は少しずつ小さくなり、曲線になります。'
+    ],
+    calc: function (p, v) { return [
+      '実質価値 ＝ 金額 ÷ (1＋物価上昇率)^年数　（物価上昇率＝1年で物価が上がる割合を小数にしたもの）',
+      '物価も複利と同じで、上がった値段からさらに上がっていくと考えます。',
+      '例：100万円 ÷ (1＋' + dec(p.i / 100) + ')^' + p.n + ' ≒ ' + fmtL('man', v.ans)
+    ]; }
+  },
+  fee: {
+    title: '信託報酬（しんたくほうしゅう）の差が長期で開く額',
+    plain: [
+      '「投資信託（とうししんたく）」は、多くの人から集めたお金を専門の会社がまとめて運用する（株などに投資して増やすことをめざす）商品です。',
+      '投資信託を持っている間は、毎年「信託報酬」という手数料がかかります。「年0.1%」なら、残高の0.1%が毎年差し引かれます。',
+      'この練習では、手数料を引く前の利回り（1年で増える割合）から信託報酬を引いた率で、毎年複利（増えた分もまた増える）で増えると考えます。'
+    ],
+    ex: { p: { P: 100, g: 5, f1: 0.1, f2: 1.5, n: 30 }, v: { ans: 139, lin: 42, hi: 420, lo: 281 }, u: { ans: 'man', lin: 'man', hi: 'man', lo: 'man' } },
+    exText: function (p, v) { return p.P + '万円を' + p.n + '年間、手数料を引く前の利回り年' + p.g + '%で運用するとします。信託報酬が年' + p.f1 + '%なら年' + dec(p.g - p.f1) + '%で増えて約' + fmtL('man', v.hi) + '、年' + p.f2 + '%なら年' + dec(p.g - p.f2) + '%で増えて約' + fmtL('man', v.lo) + 'になり、差は約' + fmtL('man', v.ans) + 'です。直線で考えた「' + p.P + '万円×' + dec(p.f2 - p.f1) + '%×' + p.n + '年＝' + fmtL('man', v.lin) + '」よりずっと大きく開きます。（数字は計算のための例です）'; },
+    claim: function (v) { return v.ans > 2 * v.lin && Math.abs(v.hi - v.lo - v.ans) <= 1; },
+    pit: [
+      '「手数料の差は年1.4%だから、毎年1.4万円ずつで30年なら42万円」と、最初のお金にだけかかる直線で考えがちです。',
+      '実際は手数料が「増えていく残高」に毎年かかり、差し引かれた分はその後増えることもできません。そのため差は年がたつほど大きく開きます。'
+    ],
+    calc: function (p, v) { return [
+      '残高 ＝ 元本 × (1＋利回り−信託報酬)^年数　（元本＝最初に入れたお金。率は小数にしたもの）',
+      '信託報酬の違う2つの場合の残高をそれぞれ出して、引き算したものが差です。',
+      '例：' + p.P + '×(1＋' + dec((p.g - p.f1) / 100) + ')^' + p.n + ' − ' + p.P + '×(1＋' + dec((p.g - p.f2) / 100) + ')^' + p.n + ' ≒ ' + v.hi + ' − ' + v.lo + ' ≒ ' + v.ans + '（万円）'
+    ]; }
+  },
+  saving: {
+    title: '毎月の積立（つみたて）の将来額',
+    plain: [
+      '「積立」は、毎月決まった額を入れていくことです。入れたお金の合計を「元本（がんぽん）」といいます。',
+      'この練習では、毎月、残高に「年利÷12」（1か月分の利息の割合。月利といいます）の利息がつく複利で計算します。',
+      '早く入れたお金ほど、長い期間利息がつきます。月1万円を30年なら、最初の月の1万円にはほぼ30年分の利息がつき、最後の月の1万円には利息がつきません（毎月末に入れる計算のため）。'
+    ],
+    ex: { p: { m: 1, r: 5, n: 30 }, v: { ans: 832, lin: 630, pr: 360 }, u: { ans: 'man', lin: 'man', pr: 'man' } },
+    exText: function (p, v) { return '毎月' + p.m + '万円を年利' + p.r + '%で' + p.n + '年間積み立てると、入れたお金（元本）は' + fmtL('man', v.pr) + '、' + p.n + '年後の残高は約' + fmtL('man', v.ans) + 'です。元本に単利の利息を足す直線の見積もりでは約' + fmtL('man', v.lin) + 'なので、実際はそれより大きくなります。'; },
+    claim: function (v) { return v.ans > v.lin && v.lin > v.pr; },
+    pit: [
+      '「元本に、平均すると半分の期間だけ利息がつく」と、単利の直線で見積もりがちです。',
+      '実際は利息にもまた利息がつくので、後半になるほど増え方が速くなり、直線の見積もりより大きくなります。'
+    ],
+    calc: function (p, v) { return [
+      '毎月入れたお金が、それぞれ残りの月数だけ複利で増えます。それを全部足したものが残高です。',
+      '式：毎月の額 × ((1＋月利)^月数 − 1) ÷ 月利　（月利＝年利÷12、月数＝年数×12）',
+      '例：' + p.m + '万円 × ((1＋' + dec(p.r / 100) + '÷12)^' + (p.n * 12) + ' − 1) ÷ (' + dec(p.r / 100) + '÷12) ≒ ' + fmtL('man', v.ans)
+    ]; }
+  },
+  repay: {
+    title: 'リボ払い・ローンの総支払額',
+    plain: [
+      '「リボ払い」は、使った額にかかわらず、毎月決まった額ずつ返していく払い方です。「ローン」は、借りたお金を毎月少しずつ返していくことです。どちらも、まだ返していない額（残高）に利息がかかります。',
+      '「年利15%」なら、1か月では 15%÷12＝1.25% の利息が残高にかかります。',
+      '毎月の返済額は、まずその月の利息にあてられ、残りが借りたお金（元金：がんきん）を減らします。そのため返済額が小さいほど元金がなかなか減らず、返し終わるまでに長くかかります。'
+    ],
+    ex: { p: { kind: 'リボ払い', a: 15, B: 30, p: 10000 }, v: { ans: 37.8, months: 38, lineMonths: 30, interest: 7.8, m1: 303750, b1: 293750 }, u: { ans: 'man', months: 'mo', lineMonths: 'mo', interest: 'man', m1: 'yen', b1: 'yen' } },
+    exText: function (p, v) { return p.kind + 'の残高' + p.B + '万円を、年利' + p.a + '%・毎月' + fmtYen(p.p) + 'で返すと、返し終わるまで' + fmtL('mo', v.months) + '、支払総額は約' + fmtL('man', v.ans) + '（そのうち利息が約' + fmtL('man', v.interest) + '）です。「' + p.B + '万円÷' + fmtYen(p.p) + '＝' + fmtL('mo', v.lineMonths) + '」より' + (v.months - v.lineMonths) + 'か月長くかかります。'; },
+    claim: function (v) { return v.months > v.lineMonths; },
+    pit: [
+      '「30万円を毎月1万円なら30か月で終わる」と、返済額がすべて元金を減らす直線で考えがちです。',
+      '実際は毎月の返済の一部が利息に消えるので、元金の減りが遅く、そのぶん月数も支払総額も増えます。'
+    ],
+    calc: function (p, v) { return [
+      '毎月、次の計算をくり返します：残高 ← 残高 × (1＋年利÷12) − 毎月の返済額',
+      '残高が0になるまで続け、払った額をすべて足したものが支払総額です（最後の月は残りの額だけ払います）。',
+      '例：1か月目は ' + commasStr(String(p.B * 10000)) + '円×(1＋' + dec(p.a / 100) + '÷12)＝' + fmtL('yen', v.m1) + ' から' + fmtYen(p.p) + 'を返して、残高' + fmtL('yen', v.b1) + '。これを残高が0になるまでくり返します。'
+    ]; }
+  }
+};
+var BANNED_WORDS = ['貯まる', '儲か', '必ず増え', 'ポイント'];
 
 /* ===== 自己テスト（?test で画面に表示。node でも runTests() で実行できる） ===== */
 /* 独立した計算（本体とは別の方法で同じ値を出す） */
@@ -557,11 +780,110 @@ function runTests() {
   /* 10. 再現性 */
   var qa = makeQuestion('saving', mulberry32(42)), qb = makeQuestion('saving', mulberry32(42));
   T('同じ種なら同じ問題（テストの再現性）', JSON.stringify(qa) === JSON.stringify(qb));
+
+  /* 11. 難易度：3段階×6技能で各1,000問を生成して確かめる */
+  T('難易度は 入門・ふつう・上級 の3つ', LEVEL_IDS.join(',') === 'intro,normal,hard' && LEVELS.intro.name === '入門' && LEVELS.normal.name === 'ふつう' && LEVELS.hard.name === '上級');
+  T('どの難易度でも正解値と区切りの最小の余裕は5%以上（入門は8%）', LEVEL_IDS.every(function (lv) { return LEVELS[lv].margin >= MARGIN_U; }) && LEVELS.intro.margin > LEVELS.normal.margin);
+  var NL = 1000, GEN = {};
+  SKILLS.forEach(function (S, si) {
+    GEN[S.id] = {};
+    LEVEL_IDS.forEach(function (lv, li) {
+      var L = levelSpec(S, lv), tag = '[' + S.name + '・' + LEVELS[lv].name + '] ';
+      var rngL = mulberry32(5000 + si * 100 + li), qsL = [], errL = null;
+      try { for (var i = 0; i < NL; i++) qsL.push(makeQuestion(S.id, rngL, lv)); } catch (e) { errL = e.message; }
+      GEN[S.id][lv] = qsL;
+      T(tag + NL + '問を生成できる', !errL && qsL.length === NL, errL || '');
+      var bd = { one: 0, order: 0, margin: 0, label: 0, disp: 0, range: 0 }, posL = [0, 0, 0, 0], exL = '';
+      qsL.forEach(function (q) {
+        var ind = indepAnswer(S.id, q.p), inside = 0, idx = -1;
+        for (var k = 0; k < 4; k++) { var bb = bucketBounds(q.cuts, k); if ((bb[0] === null || ind >= bb[0]) && (bb[1] === null || ind < bb[1])) { inside++; idx = k; } }
+        if (!near(q.ans, ind, 1e-7) || inside !== 1 || idx !== q.correct) { bd.one++; if (!exL) exL = JSON.stringify(q.p); }
+        if (!(q.cuts[0] < q.cuts[1] && q.cuts[1] < q.cuts[2] && q.cuts[0] > 0 && S.toU(q.cuts[0], q.p) > 0)) bd.order++;
+        if (!cutsOk(S, q.p, ind, q.cuts, L.margin) || !cutsOk(S, q.p, ind, q.cuts, MARGIN_U)) bd.margin++;
+        var parts = [];
+        q.labels.forEach(function (lb) { lb.replace(/未満$|以上$/, '').split('〜').forEach(function (x) { parts.push(parseCut(S.unit, x)); }); });
+        var expect = [q.cuts[0], q.cuts[0], q.cuts[1], q.cuts[1], q.cuts[2], q.cuts[2]];
+        if (parts.length !== 6 || parts.some(function (x, j) { return !near(x, expect[j], 1e-9); })) bd.label++;
+        if (bucketIndex(q.cuts, parseCut(S.unit, fmtExact(S.unit, q.ans))) !== q.correct) bd.disp++;
+        for (var key in L.ranges) { var v = q.p[key]; if (!(v >= L.ranges[key][0] && v <= L.ranges[key][1])) bd.range++; }
+        if (q.level !== lv) bd.range++;
+        posL[q.correct]++;
+      });
+      T(tag + '正解値が独立計算と一致し、ちょうど1つの範囲に入り、それが正解番号', bd.one === 0, bd.one + '件 ' + exL);
+      T(tag + '区切りは正の数で昇順', bd.order === 0, bd.order + '件');
+      T(tag + '正解値と区切りの間に' + Math.round((Math.exp(L.margin) - 1) * 100) + '%以上の余裕', bd.margin === 0, bd.margin + '件');
+      T(tag + '選択肢の文言＝区切りの数値', bd.label === 0, bd.label + '件');
+      T(tag + '表示する正解値も正解の範囲内', bd.disp === 0, bd.disp + '件');
+      T(tag + '数値はこの難易度の範囲内で、問題に難易度が記録される', bd.range === 0, bd.range + '件');
+      var pctL = posL.map(function (c) { return c / NL; });
+      T(tag + '正解の位置が偏らない（各15〜35%）', pctL.every(function (x) { return x >= 0.15 && x <= 0.35; }), pctL.map(function (x) { return (x * 100).toFixed(1) + '%'; }).join(' / '));
+    });
+  });
+  /* 難易度で生成パラメータが実際に変わること */
+  function outsideOf(q, Rg) { for (var k in Rg) { var v = q.p[k]; if (v < Rg[k][0] || v > Rg[k][1]) return true; } return false; }
+  SKILLS.forEach(function (S) {
+    var Li = levelSpec(S, 'intro'), Ln = levelSpec(S, 'normal'), Lh = levelSpec(S, 'hard'), tag = '[' + S.name + '] ';
+    T(tag + '範囲の幅の設定：入門＞ふつう＞上級', Li.w > Ln.w && Ln.w > Lh.w, Li.w + ' / ' + Ln.w + ' / ' + Lh.w);
+    var inSub = true, hSup = true, wider = false;
+    for (var key in Ln.ranges) {
+      var a1 = Li.ranges[key], b1 = Ln.ranges[key], c1 = Lh.ranges[key];
+      if (!a1 || a1[0] < b1[0] || a1[1] > b1[1]) inSub = false;
+      if (!c1 || c1[0] > b1[0] || c1[1] < b1[1]) hSup = false;
+      if (c1 && (c1[0] < b1[0] || c1[1] > b1[1])) wider = true;
+    }
+    T(tag + '入門の数値の範囲はふつうの内側（年数の最大もふつう以下）', inSub && (!Ln.ranges.n || Li.ranges.n[1] <= Ln.ranges.n[1]));
+    T(tag + '上級の数値の範囲はふつうを含み、より広い', hSup && wider);
+    var gi = GEN[S.id].intro, gn = GEN[S.id].normal, gh = GEN[S.id].hard;
+    var introIn = gi.length > 0 && gi.every(function (q) { return !outsideOf(q, Ln.ranges); });
+    var hardOut = gh.some(function (q) { return outsideOf(q, Ln.ranges); });
+    function nMax(qs) { var m = -Infinity; qs.forEach(function (q) { if (q.p.n > m) m = q.p.n; }); return m; }
+    var nOk = !Ln.ranges.n || nMax(gi) <= nMax(gn);
+    T(tag + '実際に出た問題：入門はふつうの範囲内（年数の最大はふつう以下）、上級はふつうの範囲の外の数値も出る', introIn && hardOut && nOk, (Ln.ranges.n ? '年数の最大 入門' + nMax(gi) + '・ふつう' + nMax(gn) + '・上級' + nMax(gh) : ''));
+    function meanW(qs) { var s = 0, c = 0; qs.forEach(function (q) { var u = q.cuts.map(function (x) { return S.toU(x, q.p); }); s += Math.abs(Math.log(u[1] / u[0])) + Math.abs(Math.log(u[2] / u[1])); c += 2; }); return c ? s / c : NaN; }
+    var wi = meanW(gi), wn = meanW(gn), wh = meanW(gh);
+    T(tag + '実際の中央2つの範囲の幅（比）：入門＞ふつう＞上級', wi > wn && wn > wh, [wi, wn, wh].map(function (x) { return '×' + Math.exp(x).toFixed(3); }).join(' / '));
+  });
+  T('入門の問題には、どの技能にも言葉の言い換えがつく', SKILLS.every(function (S) { return GEN[S.id].intro.length > 0 && GEN[S.id].intro.every(function (q) { var g = glossText(S, q.p); return typeof g === 'string' && g.length >= 10 && g.indexOf('＝') > 0; }); }));
+  /* 難易度の保存と、セッションへの反映 */
+  var sl = blankState(), sl2 = blankState(); sl2.level = 'hard';
+  var sl3 = blankState(); sl3.level = 'xx';
+  T('難易度：初回の既定は「入門」・保存して読み戻せる・不正な値は入門に戻す', sl.level === 'intro' && normalizeState({}).level === 'intro' && normalizeState(JSON.parse(JSON.stringify(sl2))).level === 'hard' && normalizeState(sl3).level === 'intro');
+  var sh = blankState(), rngH = mulberry32(31); sh.level = 'hard';
+  startSession(sh, '2026-12-06', rngH);
+  T('開始した5問は、選んでいた難易度で作られる', sh.inProgress.level === 'hard' && sh.inProgress.qs.every(function (q) { return q.level === 'hard'; }));
+  var keepH = JSON.stringify(sh.inProgress.qs); sh.level = 'intro'; startSession(sh, '2026-12-06', rngH);
+  T('途中で難易度を変えても、進行中の5問は作り直さない', JSON.stringify(sh.inProgress.qs) === keepH && sh.inProgress.level === 'hard');
+  for (var a2 = 0; a2 < 5; a2++) answerCurrent(sh, a2 % 4, '2026-12-06');
+  completeSession(sh, '2026-12-06'); startSession(sh, '2026-12-07', rngH);
+  T('変えた難易度は次回の5問から使われる', sh.inProgress && sh.inProgress.level === 'intro' && sh.inProgress.qs.every(function (q) { return q.level === 'intro'; }));
+
+  /* 12. 学ぶ（参考書） */
+  var allText = [];
+  SKILLS.forEach(function (S) {
+    var Ld = LEARN[S.id], tag = '[学ぶ・' + S.name + '] ';
+    var okShape = !!Ld && !!Ld.title && Ld.plain.length >= 2 && typeof Ld.exText === 'function' && Ld.pit.length >= 2 && Ld.pit.length <= 3 && typeof Ld.calc === 'function';
+    T(tag + '説明・数字の例・直感の落とし穴（2〜3行）・計算の考え方がそろう', okShape && Ld.calc(Ld.ex.p, Ld.ex.v).length >= 2);
+    if (!okShape) return;
+    var cc = learnCalc(S.id, Ld.ex.p), mism = [];
+    Object.keys(Ld.ex.v).forEach(function (k) {
+      var got = (k in cc) ? learnRound(Ld.ex.u[k], cc[k]) : NaN;
+      if (got !== Ld.ex.v[k]) mism.push(k + ': 本文' + Ld.ex.v[k] + ' 計算' + got);
+    });
+    T(tag + '例の数字は出題と同じ計算関数で検算した値と一致', mism.length === 0 && Object.keys(Ld.ex.v).length >= 2, mism.join(' '));
+    T(tag + '本文の言い方（直線より大きい等）が例の数字で成り立つ', Ld.claim(Ld.ex.v));
+    var okR = true; for (var key2 in S.ranges) { var v2 = Ld.ex.p[key2]; if (!(v2 >= S.ranges[key2][0] && v2 <= S.ranges[key2][1])) okR = false; }
+    T(tag + '例の条件は出題（ふつう）と同じ範囲・条件', okR && S.valid(Ld.ex.p, S.answer(Ld.ex.p)));
+    allText.push(Ld.title); allText = allText.concat(Ld.plain, Ld.pit, Ld.calc(Ld.ex.p, Ld.ex.v)); allText.push(Ld.exText(Ld.ex.p, Ld.ex.v));
+    GEN[S.id].intro.slice(0, 50).forEach(function (q) { allText.push(glossText(S, q.p)); });
+  });
+  LEVEL_IDS.forEach(function (lv) { allText.push(LEVELS[lv].desc); });
+  var joined = allText.join('\n'), badW = BANNED_WORDS.filter(function (w) { return joined.indexOf(w) >= 0; });
+  T('学ぶページ・言い換え・難易度の説明に、効果の謳い文句・ポイントの文言がない', badW.length === 0, badW.join(','));
   return R;
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { runTests: runTests, makeQuestion: makeQuestion, SKILLS: SKILLS, mulberry32: mulberry32 };
+  module.exports = { runTests: runTests, makeQuestion: makeQuestion, SKILLS: SKILLS, mulberry32: mulberry32, LEVELS: LEVELS, LEARN: LEARN, learnCalc: learnCalc };
   if (typeof require !== 'undefined' && require.main === module) {
     var res = runTests(), nf = 0;
     res.forEach(function (r) { if (!r.pass) nf++; console.log((r.pass ? 'PASS' : 'FAIL') + ': ' + r.name + (r.detail ? '  (' + r.detail + ')' : '')); });
@@ -736,13 +1058,62 @@ function renderHome() {
     h += '<div class="card"><h2>今日の5問は終わりました</h2><p>また明日。' + (store.intent ? esc(planSentence(store.intent)) : '') + '</p>' +
       (store.intent ? '' : '<button class="btn sub" id="intentBtn">いつ・どこでやるかを決める</button>') + '</div>';
   }
+  h += '<div class="card" id="levelCard">' + levelCardInner(t) + '</div>';
+  h += '<div class="card"><h2>学ぶ（参考書）</h2><p class="muted">複利・インフレ・信託報酬・リボ払いなどの言葉の意味と計算の考え方を、数字の例つきで説明します。読むだけで使えます。</p><button class="btn sub" id="learnBtn">学ぶ（参考書）を開く</button></div>';
   h += weekCard(t) + trendCard();
   if (!canStartToday(store, t)) h += offerCard(t);
   if (store.intent) h += '<p><button class="linkbtn" id="intentBtn2">いつ・どこでやるかを変える</button></p>';
   if (memOnly) h += '<p class="muted">この端末では記録を保存できないため、閉じると記録が消えます。</p>';
   show(h);
   on('goBtn', beginOrResume); on('intentBtn', function () { renderIntent(false); }); on('intentBtn2', function () { renderIntent(false); });
-  bindOffer();
+  on('learnBtn', renderLearnIndex);
+  bindLevel(t); bindOffer();
+}
+
+/* --- 難易度の選択（ホーム） --- */
+function levelCardInner(t) {
+  var cur = levelOk(store.level) ? store.level : DEFAULT_LEVEL;
+  var ip = store.inProgress && store.inProgress.date === t ? store.inProgress : null, ipLv = ip ? (ip.level || 'normal') : null;
+  var h = '<h2>難易度</h2><div class="chips" id="levelChips">' + LEVEL_IDS.map(function (id) { return '<button class="chip' + (id === cur ? ' sel' : '') + '" data-v="' + id + '">' + esc(LEVELS[id].name) + '</button>'; }).join('') + '</div>';
+  h += '<p class="muted">' + esc(LEVELS[cur].desc) + '</p>';
+  h += '<p class="muted">はじめは「入門」になっています。いつでも変えられます。変えた難易度は、次に始める5問から使われます。</p>';
+  if (ip && ipLv !== cur) h += '<p class="why">いま途中の5問は「' + esc(levelName(ipLv)) + '」のまま続きます（作り直しません）。「' + esc(LEVELS[cur].name) + '」は次回の5問から使われます。</p>';
+  return h;
+}
+function bindLevel(t) {
+  Array.prototype.forEach.call(document.querySelectorAll('#levelChips .chip'), function (c) {
+    c.addEventListener('click', function () {
+      if (!levelOk(c.dataset.v)) return;
+      store.level = c.dataset.v; save();
+      var card = document.getElementById('levelCard'); if (card) { card.innerHTML = levelCardInner(t); bindLevel(t); }
+    });
+  });
+}
+
+/* --- 学ぶ（参考書） --- */
+function renderLearnIndex() {
+  var h = '<h1>学ぶ（参考書）</h1><p class="lead">6つの計算を、言葉の意味から説明します。読むだけで大丈夫です（問題を解く必要はありません）。</p><div class="card">' +
+    SKILLS.map(function (S) { return '<button class="btn sub learnItem" data-id="' + S.id + '">' + esc(S.name) + '</button>'; }).join('') + '</div>' +
+    '<button class="btn" id="toHome">ホームへ</button>';
+  show(h);
+  Array.prototype.forEach.call(app.querySelectorAll('.learnItem'), function (b) { b.addEventListener('click', function () { renderLearn(b.dataset.id, 'index'); }); });
+  on('toHome', renderHome);
+}
+function learnHtml(id) {
+  var L = LEARN[id], p = L.ex.p, v = L.ex.v;
+  return '<div class="learn"><h1>' + esc(L.title) + '</h1>' +
+    '<div class="card"><h2>どういうこと？</h2>' + L.plain.map(function (x) { return '<p>' + esc(x) + '</p>'; }).join('') + '</div>' +
+    '<div class="card"><h2>数字の例</h2><p>' + esc(L.exText(p, v)) + '</p></div>' +
+    '<div class="card"><h2>直感の落とし穴</h2>' + L.pit.map(function (x) { return '<p>' + esc(x) + '</p>'; }).join('') + '</div>' +
+    '<div class="card"><h2>計算の考え方</h2>' + L.calc(p, v).map(function (x, i) { return '<p' + (i > 0 ? ' class="formula"' : '') + '>' + esc(x) + '</p>'; }).join('') + '</div>' +
+    '<p class="muted">数字は計算の練習のための例です。一般的な計算の練習で、投資助言ではありません。</p></div>';
+}
+function renderLearn(id, from) {
+  if (!LEARN[id]) return renderLearnIndex();
+  var fromQ = from === 'q' && store.inProgress;
+  var h = learnHtml(id) + (fromQ ? '<button class="btn" id="backBtn">問題に戻る</button>' : '<button class="btn sub" id="backBtn">学ぶ（参考書）の一覧へ</button><button class="btn" id="toHome">ホームへ</button>');
+  show(h);
+  on('backBtn', fromQ ? renderQuestion : renderLearnIndex); on('toHome', renderHome);
 }
 function planSentence(it) { return it.when + (it.time ? '（' + it.time + '）' : '') + 'に、' + it.where + 'で、今日の5問をやる'; }
 
@@ -755,7 +1126,11 @@ function beginOrResume() {
 function renderQuestion() {
   var ip = store.inProgress, idx = Math.min(ip.answers.length, ip.qs.length - 1), q = ip.qs[idx], S = skillById(q.skill);
   var answered = ip.answers.length > idx;
-  var h = '<div class="card"><div class="skill">' + esc(S.name) + '</div><p class="qtext">' + esc(S.question(q.p)) + '</p><p class="note">' + esc(S.note) + '直感で選んでください。</p>';
+  var lv = q.level || 'normal';
+  var h = '<div class="card"><div class="skill">' + esc(S.name) + '<span class="lvl">（' + esc(levelName(lv)) + '）</span></div><p class="qtext">' + esc(S.question(q.p)) + '</p>' +
+    (lv === 'intro' ? '<p class="gloss">ことば：' + esc(glossText(S, q.p)) + '</p>' : '') +
+    '<p class="note">' + esc(S.note) + '直感で選んでください。</p>' +
+    '<button class="linkbtn" id="learnLink">この言葉の意味（学ぶ）</button>';
   q.labels.forEach(function (lb, k) {
     var cls = '';
     if (answered) { if (k === q.correct) cls = ' correct'; else if (k === ip.answers[idx].chosen) cls = ' wrong'; }
@@ -763,6 +1138,7 @@ function renderQuestion() {
   });
   h += '<div id="reveal"></div></div>';
   show(h);
+  on('learnLink', function () { renderLearn(q.skill, 'q'); });
   if (answered) { renderReveal(q, ip.answers[idx], false); return; }
   Array.prototype.forEach.call(app.querySelectorAll('.choice'), function (b) {
     b.addEventListener('click', function () {
@@ -884,6 +1260,11 @@ function runDomTests() {
   T('[画面] 効果の表示・ポイントの文言がない', bad.length === 0, bad.join(','));
   var tmp = document.createElement('div'); tmp.innerHTML = chartFor(makeQuestion('repay', mulberry32(3)), 0) + chartFor(makeQuestion('double', mulberry32(4)), 3);
   T('[画面] 図（SVG）が描ける', tmp.querySelectorAll('svg').length === 2);
+  var lt = document.createElement('div'); lt.innerHTML = SKILLS.map(function (S) { return learnHtml(S.id); }).join('');
+  var ltxt = lt.textContent, lbad = (['貯まる', '儲か', '必ず増え', 'ポイント'].filter(function (w) { return ltxt.indexOf(w) >= 0; }));
+  T('[画面] 学ぶページ6つが描け、4つの見出しと「投資助言ではありません」の注記があり、効果の文言がない', lt.querySelectorAll('h1').length === 6 && lt.querySelectorAll('h2').length === 24 && ltxt.split('投資助言ではありません').length - 1 === 6 && lbad.length === 0, lbad.join(','));
+  var lc = document.createElement('div'); lc.innerHTML = levelCardInner(today());
+  T('[画面] ホームの難易度に 入門・ふつう・上級 が選べ、いつでも変えられることを書いている', lc.querySelectorAll('#levelChips .chip').length === 3 && lc.textContent.indexOf('いつでも変えられます') >= 0 && lc.textContent.indexOf('次に始める5問から') >= 0);
   return R;
 }
 
